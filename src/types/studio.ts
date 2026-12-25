@@ -1,6 +1,28 @@
-export type DesignTrackId = 'brand' | 'social' | 'packaging' | 'illustration' | 'uiux';
+export type DepartmentId = 'design' | 'esports';
 
-export type AgentId = 'mina' | 'lumi' | 'bo' | 'piko' | 'taro' | 'kiri';
+export type DesignTrackId =
+  | 'brand'
+  | 'social'
+  | 'packaging'
+  | 'illustration'
+  | 'uiux'
+  | 'esports_aov'
+  | 'esports_tft'
+  | 'esports_event';
+
+export type AgentId =
+  | 'mina'
+  | 'lumi'
+  | 'bo'
+  | 'piko'
+  | 'taro'
+  | 'kiri'
+  | 'v_producer'
+  | 'v_art'
+  | 'v_obs'
+  | 'v_motion'
+  | 'v_qa'
+  | 'v_auto';
 
 export type StageId = 'brief' | 'moodboard' | 'layout' | 'visual' | 'qa' | 'export';
 
@@ -12,6 +34,8 @@ export type CameraPreset = 'overview' | 'review' | 'follow';
 
 export interface AgentProfile {
   id: AgentId;
+  departmentId: DepartmentId;
+  sourceAgentSlug?: string; // e.g., 'veloce-esports-producer'
   name: string;
   role: string;
   shortRole: string;
@@ -23,6 +47,18 @@ export interface AgentProfile {
   reviewPos: [number, number, number];
   greeting: string;
   accessory: 'glasses' | 'beret' | 'beanie' | 'goggles' | 'monocle' | 'headphones';
+  propKind: 'clipboard' | 'palette' | 'pencil' | 'brush' | 'loupe' | 'tube';
+  initialQuestion: string;
+  quickAnswers: string[];
+}
+
+export interface StageMessage {
+  id: string;
+  sender: 'agent' | 'director';
+  author: string;
+  text: string;
+  time: string;
+  kind?: 'question' | 'answer' | 'feedback' | 'reply';
 }
 
 export interface BriefData {
@@ -116,6 +152,7 @@ export interface ExportData {
 
 export interface TrackTemplate {
   id: DesignTrackId;
+  departmentId: DepartmentId;
   label: string;
   shortLabel: string;
   description: string;
@@ -134,6 +171,7 @@ export interface StageState {
   status: StageStatus;
   revision: number;
   comments: { author: string; text: string; time: string }[];
+  messages: StageMessage[];
 }
 
 export interface FeedEntry {
@@ -147,6 +185,7 @@ export interface FeedEntry {
 
 export interface SavedProject {
   id: string;
+  departmentId: DepartmentId;
   trackId: DesignTrackId;
   name: string;
   updatedAt: string;

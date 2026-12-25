@@ -1387,3 +1387,165 @@ button {
   border-color: rgba(93, 140, 104, 0.45);
   color: #2f5839;
 }
+
+/* Department Switcher (Design vs Esports) */
+.dept-switcher {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  gap: 3px;
+  background: var(--bg-paper-translucent);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-sm);
+}
+
+.dept-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  transition: all 0.16s ease;
+}
+
+.dept-tab:hover {
+  color: var(--ink);
+}
+
+.dept-tab.active {
+  background: var(--ink);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(43, 36, 29, 0.18);
+}
+
+.dept-tab.esports.active {
+  background: linear-gradient(135deg, #16334a 0%, #1c6b7a 100%);
+  color: #fff;
+}
+
+/* Interactive Agent Q&A Thread inside ReviewDrawer */
+.qa-thread-card {
+  background: #fff;
+  border: 1px solid var(--border-strong);
+  border-radius: 15px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: var(--shadow-sm);
+}
+
+.qa-thread-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.qa-slug-pill {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-cream);
+  color: var(--ink-muted);
+  font-family: ui-monospace, SFMono-Regular, monospace;
+}
+
+.qa-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 170px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.qa-bubble {
+  padding: 8px 10px;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  max-width: 92%;
+}
+
+.qa-bubble.agent {
+  align-self: flex-start;
+  background: var(--bg-cream);
+  color: var(--ink);
+  border-bottom-left-radius: 4px;
+}
+
+.qa-bubble.director {
+  align-self: flex-end;
+  background: var(--terracotta);
+  color: #fff;
+  border-bottom-right-radius: 4px;
+}
+
+.qa-bubble-meta {
+  font-size: 10px;
+  opacity: 0.72;
+  margin-bottom: 2px;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.qa-quick-answers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.qa-answer-chip {
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(217, 119, 87, 0.32);
+  background: var(--terracotta-soft);
+  color: var(--terracotta-dark);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-align: left;
+  transition: all 0.14s ease;
+}
+
+.qa-answer-chip:hover {
+  background: var(--terracotta);
+  color: #fff;
+}
+
+.qa-input-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.qa-send-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--ink);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background 0.14s ease;
+}
+
+.qa-send-btn:hover:not(:disabled) {
+  background: var(--terracotta);
+}
+
+.qa-send-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}

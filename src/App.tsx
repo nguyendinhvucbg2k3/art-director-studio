@@ -4,6 +4,7 @@ import {
   Compass,
   Eye,
   FolderOpen,
+  Gamepad2,
   HardDrive,
   Layers,
   MessageCircle,
@@ -15,9 +16,11 @@ import {
 } from 'lucide-react';
 import {
   AGENTS,
-  AGENT_LIST,
+  DEPARTMENTS,
+  getDepartmentAgents,
+  getDepartmentTracks,
+  getStageTitle,
   STAGE_ORDER,
-  STAGE_TITLES,
   TRACK_TEMPLATES,
 } from './data/workflowData';
 import type {
@@ -25,6 +28,7 @@ import type {
   AgentPose,
   BriefData,
   CameraPreset,
+  DepartmentId,
   DesignTrackId,
   ExportData,
   FeedEntry,
@@ -60,24 +64,40 @@ function nowTime() {
   return new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
 }
 
-function buildInitialStages(): StageState[] {
+function buildInitialStages(dept: DepartmentId): StageState[] {
+  const deptAgents = getDepartmentAgents(dept);
   return STAGE_ORDER.map((id, idx) => {
-    const agent = AGENT_LIST.find((a) => a.stageId === id)!;
+    const agent = deptAgents.find((a) => a.stageId === id) ?? deptAgents[0];
     return {
       id,
-      title: STAGE_TITLES[id],
+      title: getStageTitle(dept, id),
       agentId: agent.id,
       status: idx === 0 ? 'waiting_approval' : 'locked',
       revision: 1,
       comments: [],
+      messages: [
+        {
+          id: `q-${id}-${agent.id}`,
+          sender: 'agent',
+          author: agent.name,
+          text: agent.initialQuestion,
+          time: nowTime(),
+          kind: 'question',
+        },
+      ],
     };
   });
 }
 
-function buildInitialAgentTargets(): Record<AgentId, AgentRuntime> {
-  const map = {} as Record<AgentId, AgentRuntime>;
-  for (const agent of AGENT_LIST) {
-    if (agent.id === 'mina') {
+function buildAgentTargetsForStages(
+  dept: DepartmentId,
+  stageList: StageState[]
+): Partial<Record<AgentId, AgentRuntime>> {
+  const map: Partial<Record<AgentId, AgentRuntime>> = {};
+  const deptAgents = getDepartmentAgents(dept);
+  for (const agent of deptAgents) {
+    const st = stageList.find((s) => s.id === agent.stageId);
+    if (st?.status === 'waiting_approval') {
       map[agent.id] = {
         pos: agent.reviewPos,
         lookAt: [0, 0, 0.25],
@@ -95,24 +115,35 @@ function buildInitialAgentTargets(): Record<AgentId, AgentRuntime> {
   return map;
 }
 
-const AMBIENT_LINES: { from: AgentId; to: AgentId; msg: string }[] = [
-  { from: 'lumi', to: 'bo', msg: 'Mình thấy tông đất nung phối giấy kem dịu mắt cực!' },
-  { from: 'piko', to: 'taro', msg: 'Lát nữa bạn nhớ soi giúp tớ ánh sáng viền nhé!' },
-  { from: 'kiri', to: 'lumi', msg: 'File xuất đợt này có bản Canva Free cho khách luôn nha.' },
-  { from: 'bo', to: 'mina', msg: 'Brief rõ ràng thì lên bố cục nhanh hẳn luôn đó Mina!' },
-];
+const AMBIENT_LINES: Record<DepartmentId, { from: AgentId; to: AgentId; msg: string }[]> = {
+  design: [
+    { from: 'lumi', to: 'bo', msg: 'Mình thấy tông đất nung phối giấy kem dịu mắt cực!' },
+    { from: 'piko', to: 'taro', msg: 'Lát nữa bạn nhớ soi giúp tớ ánh sáng viền nhé!' },
+    { from: 'kiri', to: 'lumi', msg: 'File xuất đợt này có bản Canva Free cho khách luôn nha.' },
+    { from: 'bo', to: 'mina', msg: 'Brief rõ ràng thì lên bố cục nhanh hẳn luôn đó Mina!' },
+  ],
+  esports: [
+    { from: 'v_art', to: 'v_obs', msg: 'Giữ sạch particle nhiễu để khung OBS 16:9 sắc nét nhé V-OBS!' },
+    { from: 'v_obs', to: 'v_qa', msg: 'Lát nữa check giúp tớ Safe-Zone Minimap bản Phone Mirror nha!' },
+    { from: 'v_auto', to: 'v_producer', msg: 'Script .jsx giữ nguyên Layer Styles & dấu tiếng Việt đã sẵn sàng!' },
+    { from: 'v_motion', to: 'v_art', msg: 'Teaser Coming Soon khớp nhịp nhạc 128 BPM với Key Visual rồi!' },
+  ],
+};
 
-const STORAGE_KEY = 'art-director-studio-projects-v1';
+const STORAGE_KEY = 'art-director-studio-projects-v2';
 
 function createProjectFromTrack(trackId: DesignTrackId, customName?: string): SavedProject {
   const tpl = TRACK_TEMPLATES[trackId];
+  const dept = tpl.departmentId;
   const name = customName?.trim() || tpl.brief.projectName;
+  const firstAgent = getDepartmentAgents(dept).find((a) => a.stageId === 'brief')!;
   return {
     id: `proj-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    departmentId: dept,
     trackId,
     name,
     updatedAt: nowTime(),
-    stages: buildInitialStages(),
+    stages: buildInitialStages(dept),
     activeStageId: 'brief',
     brief: { ...tpl.brief, projectName: name },
     moodboard: { ...tpl.moodboard, references: [] },
@@ -122,41 +153,138 @@ function createProjectFromTrack(trackId: DesignTrackId, customName?: string): Sa
     feed: [
       {
         id: `init-${Date.now()}`,
-        agentId: 'mina',
-        author: 'Mina',
-        text: `Chào Giám đốc! Em đã soạn xong Creative Brief cho "${name}", mời sếp duyệt ạ.`,
+        agentId: firstAgent.id,
+        author: firstAgent.name,
+        text: `Chào Giám đốc! Em đã mở "${name}" ở ${DEPARTMENTS[dept].shortName}, mời sếp trả lời câu hỏi & duyệt bước 1 ạ.`,
         time: nowTime(),
-        color: AGENTS.mina.color,
+        color: firstAgent.color,
       },
     ],
   };
 }
 
-function loadInitialProjects(): SavedProject[] {
+function hydrateLegacyProject(p: SavedProject): SavedProject {
+  const tpl = TRACK_TEMPLATES[p.trackId] ?? TRACK_TEMPLATES.brand;
+  const dept: DepartmentId = p.departmentId ?? tpl.departmentId ?? 'design';
+  const deptAgents = getDepartmentAgents(dept);
+  const stages = (p.stages ?? buildInitialStages(dept)).map((s) => {
+    const agent = AGENTS[s.agentId] ?? deptAgents.find((a) => a.stageId === s.id) ?? deptAgents[0];
+    return {
+      ...s,
+      agentId: agent.id,
+      title: s.title || getStageTitle(dept, s.id),
+      messages:
+        Array.isArray(s.messages) && s.messages.length > 0
+          ? s.messages
+          : [
+              {
+                id: `q-${s.id}-${agent.id}`,
+                sender: 'agent' as const,
+                author: agent.name,
+                text: agent.initialQuestion,
+                time: nowTime(),
+                kind: 'question' as const,
+              },
+            ],
+    };
+  });
+  return { ...p, departmentId: dept, stages };
+}
+
+function readUrlLaunchParams(): {
+  dept?: DepartmentId;
+  track?: DesignTrackId;
+  project?: string;
+  stage?: StageId;
+} {
+  if (typeof window === 'undefined') return {};
+  const params = new URLSearchParams(window.location.search);
+  const rawDept = params.get('dept');
+  const rawTrack = params.get('track');
+  const rawProject = params.get('project');
+  const rawStage = params.get('stage');
+
+  const dept: DepartmentId | undefined =
+    rawDept === 'esports' || rawDept === 'design' ? rawDept : undefined;
+  const track: DesignTrackId | undefined =
+    rawTrack && rawTrack in TRACK_TEMPLATES ? (rawTrack as DesignTrackId) : undefined;
+  const stage: StageId | undefined =
+    rawStage && STAGE_ORDER.includes(rawStage as StageId) ? (rawStage as StageId) : undefined;
+
+  return { dept, track, project: rawProject ?? undefined, stage };
+}
+
+function loadInitialProjects(): { projects: SavedProject[]; initialId: string } {
+  const launch = readUrlLaunchParams();
+  let list: SavedProject[] = [];
+
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as SavedProject[];
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        list = parsed.map(hydrateLegacyProject);
+      }
     }
   } catch {
     // ignore storage errors
   }
-  return [createProjectFromTrack('brand')];
+
+  if (list.length === 0) {
+    list = [createProjectFromTrack('brand'), createProjectFromTrack('esports_aov')];
+  }
+
+  // Handle Skill Deep-Link auto-launch (?dept=esports&track=...&project=...)
+  if (launch.dept || launch.track || launch.project) {
+    const targetTrack: DesignTrackId =
+      launch.track ?? (launch.dept ? DEPARTMENTS[launch.dept].defaultTrack : 'brand');
+    const targetDept = TRACK_TEMPLATES[targetTrack].departmentId;
+
+    if (launch.project) {
+      const existing = list.find(
+        (p) => p.name.toLowerCase() === launch.project!.toLowerCase() && p.departmentId === targetDept
+      );
+      if (existing) {
+        if (launch.stage) existing.activeStageId = launch.stage;
+        return { projects: list, initialId: existing.id };
+      }
+      const created = createProjectFromTrack(targetTrack, launch.project);
+      if (launch.stage) created.activeStageId = launch.stage;
+      return { projects: [created, ...list], initialId: created.id };
+    }
+
+    const matchingDeptProj = list.find((p) => p.departmentId === targetDept);
+    if (matchingDeptProj) {
+      if (launch.stage) matchingDeptProj.activeStageId = launch.stage;
+      return { projects: list, initialId: matchingDeptProj.id };
+    }
+    const created = createProjectFromTrack(targetTrack);
+    return { projects: [created, ...list], initialId: created.id };
+  }
+
+  return { projects: list, initialId: list[0].id };
 }
 
 export function App() {
-  const [projects, setProjects] = useState<SavedProject[]>(() => loadInitialProjects());
-  const [currentProjectId, setCurrentProjectId] = useState<string>(() => loadInitialProjects()[0].id);
-  const initialProject = projects.find((p) => p.id === currentProjectId) ?? projects[0];
+  const boot = useMemo(() => loadInitialProjects(), []);
+  const [projects, setProjects] = useState<SavedProject[]>(boot.projects);
+  const [currentProjectId, setCurrentProjectId] = useState<string>(boot.initialId);
+  const initialProject =
+    boot.projects.find((p) => p.id === boot.initialId) ?? boot.projects[0];
 
+  const [departmentId, setDepartmentId] = useState<DepartmentId>(initialProject.departmentId);
   const [trackId, setTrackId] = useState<DesignTrackId>(initialProject.trackId);
   const template = TRACK_TEMPLATES[trackId];
+  const deptAgents = useMemo(() => getDepartmentAgents(departmentId), [departmentId]);
+  const deptTracks = useMemo(() => getDepartmentTracks(departmentId), [departmentId]);
 
   const [stages, setStages] = useState<StageState[]>(initialProject.stages);
   const [activeStageId, setActiveStageId] = useState<StageId>(initialProject.activeStageId);
   const [drawerOpen, setDrawerOpen] = useState(true);
-  const [selectedAgentId, setSelectedAgentId] = useState<AgentId | null>(AGENTS[initialProject.stages.find((s) => s.id === initialProject.activeStageId)?.agentId ?? 'mina'].id);
+  const [selectedAgentId, setSelectedAgentId] = useState<AgentId | null>(
+    initialProject.stages.find((s) => s.id === initialProject.activeStageId)?.agentId ??
+      deptAgents[0].id
+  );
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('overview');
   const [showSettings, setShowSettings] = useState(false);
   const [showProjects, setShowProjects] = useState(false);
@@ -173,8 +301,8 @@ export function App() {
   const [exportData, setExportData] = useState<ExportData>(initialProject.exportData);
 
   // Live 3D agent coordinates, poses & Vietnamese speech bubbles
-  const [agentTargets, setAgentTargets] = useState<Record<AgentId, AgentRuntime>>(() =>
-    buildInitialAgentTargets()
+  const [agentTargets, setAgentTargets] = useState<Partial<Record<AgentId, AgentRuntime>>>(() =>
+    buildAgentTargetsForStages(initialProject.departmentId, initialProject.stages)
   );
 
   // Live activity feed
@@ -191,31 +319,36 @@ export function App() {
     timersRef.current.push(id);
   }, []);
 
-  const pushFeed = useCallback((agentId: AgentId | 'director', author: string, text: string, color: string) => {
-    setFeed((prev) => [
-      { id: `${Date.now()}-${Math.random()}`, agentId, author, text, time: nowTime(), color },
-      ...prev.slice(0, 18),
-    ]);
-  }, []);
+  const pushFeed = useCallback(
+    (agentId: AgentId | 'director', author: string, text: string, color: string) => {
+      setFeed((prev) => [
+        { id: `${Date.now()}-${Math.random()}`, agentId, author, text, time: nowTime(), color },
+        ...prev.slice(0, 18),
+      ]);
+    },
+    []
+  );
 
   useEffect(() => {
     return () => clearAllTimers();
   }, [clearAllTimers]);
 
-  // Subtle ambient life so idle agents feel natural in the studio
+  // Subtle ambient life so idle agents feel natural in the active department
   useEffect(() => {
     let idx = 0;
+    const lines = AMBIENT_LINES[departmentId];
     const interval = window.setInterval(() => {
-      const sample = AMBIENT_LINES[idx % AMBIENT_LINES.length];
+      const sample = lines[idx % lines.length];
       idx += 1;
       setAgentTargets((prev) => {
         const fromState = prev[sample.from];
-        if (!fromState || fromState.pose !== 'idle') return prev;
+        const toState = prev[sample.to];
+        if (!fromState || !toState || fromState.pose !== 'idle') return prev;
         return {
           ...prev,
           [sample.from]: {
             ...fromState,
-            lookAt: prev[sample.to].pos,
+            lookAt: toState.pos,
             speech: sample.msg,
           },
         };
@@ -236,35 +369,78 @@ export function App() {
       }, 3600);
     }, 10500);
     return () => window.clearInterval(interval);
-  }, [schedule]);
+  }, [departmentId, schedule]);
+
+  const applyProjectSnapshot = useCallback(
+    (proj: SavedProject) => {
+      clearAllTimers();
+      const hydrated = hydrateLegacyProject(proj);
+      setCurrentProjectId(hydrated.id);
+      setDepartmentId(hydrated.departmentId);
+      setTrackId(hydrated.trackId);
+      setStages(hydrated.stages);
+      setActiveStageId(hydrated.activeStageId);
+      setBrief(hydrated.brief);
+      setMoodboard(hydrated.moodboard);
+      setLayout(hydrated.layout);
+      setVisual(hydrated.visual);
+      setExportData(hydrated.exportData);
+      setFeed(hydrated.feed);
+      const activeSt = hydrated.stages.find((s) => s.id === hydrated.activeStageId) ?? hydrated.stages[0];
+      setSelectedAgentId(activeSt.agentId);
+      setAgentTargets(buildAgentTargetsForStages(hydrated.departmentId, hydrated.stages));
+      setDrawerOpen(true);
+    },
+    [clearAllTimers]
+  );
 
   const resetStudioForTrack = useCallback(
     (nextTrackId: DesignTrackId) => {
       clearAllTimers();
       const nextTemplate = TRACK_TEMPLATES[nextTrackId];
+      const nextDept = nextTemplate.departmentId;
+      const nextStages = buildInitialStages(nextDept);
+      const firstAgent = getDepartmentAgents(nextDept).find((a) => a.stageId === 'brief')!;
+
+      setDepartmentId(nextDept);
       setTrackId(nextTrackId);
-      setBrief(nextTemplate.brief);
-      setMoodboard(nextTemplate.moodboard);
-      setLayout(nextTemplate.layout);
-      setVisual(nextTemplate.visual);
-      setExportData(nextTemplate.exportData);
-      setStages(buildInitialStages());
+      setBrief({ ...nextTemplate.brief });
+      setMoodboard({ ...nextTemplate.moodboard, references: [] });
+      setLayout({ ...nextTemplate.layout });
+      setVisual({ ...nextTemplate.visual, pins: [] });
+      setExportData({ ...nextTemplate.exportData });
+      setStages(nextStages);
       setActiveStageId('brief');
-      setSelectedAgentId('mina');
+      setSelectedAgentId(firstAgent.id);
       setDrawerOpen(true);
-      setAgentTargets(buildInitialAgentTargets());
+      setAgentTargets(buildAgentTargetsForStages(nextDept, nextStages));
       setFeed([
         {
           id: `${Date.now()}-reset`,
-          agentId: 'mina',
-          author: 'Mina',
-          text: `Đã khởi tạo dự án mới: "${nextTemplate.brief.projectName}". Mời sếp duyệt Brief nhé!`,
+          agentId: firstAgent.id,
+          author: firstAgent.name,
+          text: `Đã khởi tạo "${nextTemplate.brief.projectName}" (${DEPARTMENTS[nextDept].shortName}). Mời sếp trao đổi & duyệt bước 1 nhé!`,
           time: nowTime(),
-          color: AGENTS.mina.color,
+          color: firstAgent.color,
         },
       ]);
     },
     [clearAllTimers]
+  );
+
+  const handleSwitchDepartment = useCallback(
+    (nextDept: DepartmentId) => {
+      if (nextDept === departmentId) return;
+      const existing = projects.find((p) => p.departmentId === nextDept);
+      if (existing) {
+        applyProjectSnapshot(existing);
+      } else {
+        const created = createProjectFromTrack(DEPARTMENTS[nextDept].defaultTrack);
+        setProjects((prev) => [created, ...prev]);
+        applyProjectSnapshot(created);
+      }
+    },
+    [applyProjectSnapshot, departmentId, projects]
   );
 
   const handleSelectAgent = useCallback((agentId: AgentId) => {
@@ -274,16 +450,111 @@ export function App() {
     setDrawerOpen(true);
   }, []);
 
+  // Interactive Direct Q&A inside the 3D Studio
+  const handleSendMessage = useCallback(
+    (stageId: StageId, text: string) => {
+      const stage = stages.find((s) => s.id === stageId);
+      if (!stage) return;
+      const agent = AGENTS[stage.agentId];
+      const ts = nowTime();
+
+      setStages((prev) =>
+        prev.map((s) =>
+          s.id === stageId
+            ? {
+                ...s,
+                messages: [
+                  ...(s.messages ?? []),
+                  {
+                    id: `dir-${Date.now()}`,
+                    sender: 'director',
+                    author: 'Bạn (Giám đốc)',
+                    text,
+                    time: ts,
+                    kind: 'answer',
+                  },
+                ],
+              }
+            : s
+        )
+      );
+
+      pushFeed('director', 'Bạn (Art Director)', `Trả lời ${agent.name}: "${text}"`, '#2b241d');
+
+      // Make the 3D agent animate talking and face the review table immediately
+      setAgentTargets((prev) => ({
+        ...prev,
+        [agent.id]: {
+          pos: prev[agent.id]?.pos ?? agent.reviewPos,
+          lookAt: [0, 0, 0.25],
+          pose: 'talking',
+          speech: `Đã nhận ý sếp: "${text.slice(0, 44)}${text.length > 44 ? '…' : ''}"`,
+        },
+      }));
+
+      // Contextual reply & live record into deliverables
+      schedule(() => {
+        const replyText =
+          stageId === 'brief'
+            ? `Em đã ghi nhận định hướng "${text}" vào Brief! Sếp kiểm tra lại các ô bên dưới rồi bấm Duyệt & Tiếp tục hoặc nhắn thêm cho em nhé.`
+            : stageId === 'moodboard'
+              ? `Rõ rồi sếp! Mình đã lưu ghi chú thẩm mỹ "${text}" vào hướng Moodboard. Sếp xem bảng màu & tương phản bên dưới ổn chưa nhé!`
+              : stageId === 'layout'
+                ? `Em đã cập nhật lưu ý bố cục "${text}" cho khung thiết kế. Sếp duyệt khi thấy cân đối nhé!`
+                : stageId === 'visual'
+                  ? `Em đã ghi nhận chỉ đạo "${text}" (kèm các ghim tọa độ nếu có) vào hồ sơ Visual để Antigravity sinh/chỉnh đúng ý sếp!`
+                  : stageId === 'qa'
+                    ? `Tớ đã ghi chú yêu cầu kiểm định "${text}" vào biên bản QA. Sếp quyết định duyệt sang bước cuối hay quay lại sửa nhé!`
+                    : `Em đã lưu yêu cầu đóng gói "${text}". Sếp có thể bấm "Lưu về thư mục" hoặc "Chép Prompt chạy Antigravity" ngay bên dưới!`;
+
+        setStages((prev) =>
+          prev.map((s) =>
+            s.id === stageId
+              ? {
+                  ...s,
+                  messages: [
+                    ...(s.messages ?? []),
+                    {
+                      id: `ag-${Date.now()}`,
+                      sender: 'agent',
+                      author: agent.name,
+                      text: replyText,
+                      time: nowTime(),
+                      kind: 'reply',
+                    },
+                  ],
+                }
+              : s
+          )
+        );
+
+        setAgentTargets((prev) => ({
+          ...prev,
+          [agent.id]: {
+            pos: prev[agent.id]?.pos ?? agent.reviewPos,
+            lookAt: [0, 0, 0.25],
+            pose: stage.status === 'waiting_approval' ? 'presenting' : 'idle',
+            speech: 'Em đã ghi nhận và cập nhật hồ sơ rồi ạ!',
+          },
+        }));
+
+        pushFeed(agent.id, agent.name, replyText, agent.color);
+      }, 650);
+    },
+    [pushFeed, schedule, stages]
+  );
+
   const handleApproveStage = useCallback(
     (stageId: StageId, note: string) => {
       const idx = STAGE_ORDER.indexOf(stageId);
-      const currentAgent = AGENT_LIST.find((a) => a.stageId === stageId)!;
+      const currentAgent = deptAgents.find((a) => a.stageId === stageId)!;
       const nextStageId = STAGE_ORDER[idx + 1];
+      const stageTitle = getStageTitle(departmentId, stageId);
 
       pushFeed(
         'director',
         'Bạn (Art Director)',
-        note ? `Đã duyệt ${STAGE_TITLES[stageId]}: "${note}"` : `Đã duyệt bước ${STAGE_TITLES[stageId]} ✓`,
+        note ? `Đã duyệt ${stageTitle}: "${note}"` : `Đã duyệt bước ${stageTitle} ✓`,
         '#2b241d'
       );
 
@@ -309,26 +580,27 @@ export function App() {
       if (!nextStageId) {
         setAgentTargets((prev) => {
           const updated = { ...prev };
-          for (const a of AGENT_LIST) {
+          for (const a of deptAgents) {
             updated[a.id] = {
               pos: a.reviewPos,
               lookAt: [0, 0, 0.25],
               pose: 'celebrating',
-              speech: a.id === 'kiri' ? 'Hoàn thành bản Final! Sẵn sàng bàn giao 🎉' : undefined,
+              speech: a.stageId === 'export' ? 'Hoàn thành bản Final! Sẵn sàng bàn giao 🎉' : undefined,
             };
           }
           return updated;
         });
         pushFeed(
-          'kiri',
-          'Kiri',
-          'Tuyệt vời! Toàn bộ dự án đã được sếp duyệt Final. Bạn có thể tải gói bàn giao ngay!',
-          AGENTS.kiri.color
+          currentAgent.id,
+          currentAgent.name,
+          'Tuyệt vời! Toàn bộ dự án đã được sếp duyệt Final. Bạn có thể lưu về thư mục máy hoặc tải gói bàn giao ngay!',
+          currentAgent.color
         );
         return;
       }
 
-      const nextAgent = AGENT_LIST.find((a) => a.stageId === nextStageId)!;
+      const nextAgent = deptAgents.find((a) => a.stageId === nextStageId)!;
+      const nextStageTitle = getStageTitle(departmentId, nextStageId);
       setActiveStageId(nextStageId);
       setSelectedAgentId(nextAgent.id);
 
@@ -341,7 +613,7 @@ export function App() {
           pos: [midX, 0, midZ],
           lookAt: nextAgent.deskPos,
           pose: 'talking',
-          speech: `${nextAgent.name} ơi, sếp duyệt ${STAGE_TITLES[stageId]} rồi! Tới lượt bạn nhé!`,
+          speech: `${nextAgent.name} ơi, sếp duyệt ${stageTitle} rồi! Tới lượt bạn nhé!`,
         },
         [nextAgent.id]: {
           pos: nextAgent.deskPos,
@@ -353,7 +625,7 @@ export function App() {
       pushFeed(
         currentAgent.id,
         currentAgent.name,
-        `Bàn giao sang ${nextAgent.name} (${STAGE_TITLES[nextStageId]}).`,
+        `Bàn giao sang ${nextAgent.name} (${nextStageTitle}).`,
         currentAgent.color
       );
 
@@ -371,7 +643,7 @@ export function App() {
             pos: nextAgent.deskPos,
             lookAt: nextAgent.deskLookAt,
             pose: 'working',
-            speech: `Đang xử lý ${STAGE_TITLES[nextStageId]}…`,
+            speech: `Đang xử lý ${nextStageTitle}…`,
           },
         }));
       }, 1700);
@@ -393,13 +665,14 @@ export function App() {
         pushFeed(nextAgent.id, nextAgent.name, nextAgent.greeting, nextAgent.color);
       }, 3700);
     },
-    [pushFeed, schedule]
+    [departmentId, deptAgents, pushFeed, schedule]
   );
 
   const handleRequestRevision = useCallback(
     (stageId: StageId, note: string) => {
-      const agent = AGENT_LIST.find((a) => a.stageId === stageId)!;
-      pushFeed('director', 'Bạn (Art Director)', `Yêu cầu làm lại ${STAGE_TITLES[stageId]}: "${note}"`, '#b85d3f');
+      const agent = deptAgents.find((a) => a.stageId === stageId)!;
+      const stageTitle = getStageTitle(departmentId, stageId);
+      pushFeed('director', 'Bạn (Art Director)', `Yêu cầu làm lại ${stageTitle}: "${note}"`, '#b85d3f');
 
       setStages((prev) =>
         prev.map((s) =>
@@ -409,6 +682,17 @@ export function App() {
                 status: 'working',
                 revision: s.revision + 1,
                 comments: [...s.comments, { author: 'Bạn (Art Director)', text: `Góp ý chỉnh sửa: ${note}`, time: nowTime() }],
+                messages: [
+                  ...(s.messages ?? []),
+                  {
+                    id: `rev-${Date.now()}`,
+                    sender: 'director',
+                    author: 'Bạn (Giám đốc)',
+                    text: `[Yêu cầu làm lại] ${note}`,
+                    time: nowTime(),
+                    kind: 'feedback',
+                  },
+                ],
               }
             : s
         )
@@ -426,7 +710,25 @@ export function App() {
 
       schedule(() => {
         setStages((prev) =>
-          prev.map((s) => (s.id === stageId ? { ...s, status: 'waiting_approval' } : s))
+          prev.map((s) =>
+            s.id === stageId
+              ? {
+                  ...s,
+                  status: 'waiting_approval',
+                  messages: [
+                    ...(s.messages ?? []),
+                    {
+                      id: `rev-done-${Date.now()}`,
+                      sender: 'agent',
+                      author: agent.name,
+                      text: `Em đã cập nhật bản v${s.revision} theo góp ý của sếp, mời sếp kiểm tra lại nhé!`,
+                      time: nowTime(),
+                      kind: 'reply',
+                    },
+                  ],
+                }
+              : s
+          )
         );
         setAgentTargets((prev) => ({
           ...prev,
@@ -434,23 +736,39 @@ export function App() {
             pos: agent.reviewPos,
             lookAt: [0, 0, 0.25],
             pose: 'presenting',
-            speech: `Em đã chỉnh lại theo ý sếp rồi ạ, mời sếp xem bản mới!`,
+            speech: 'Em đã chỉnh lại theo ý sếp rồi ạ, mời sếp xem bản mới!',
           },
         }));
         pushFeed(
           agent.id,
           agent.name,
-          `Đã cập nhật ${STAGE_TITLES[stageId]} theo góp ý của sếp. Mời sếp duyệt lại!`,
+          `Đã cập nhật ${stageTitle} theo góp ý của sếp. Mời sếp duyệt lại!`,
           agent.color
         );
       }, 2600);
     },
-    [pushFeed, schedule]
+    [departmentId, deptAgents, pushFeed, schedule]
   );
 
+  const buildQaSummaryMarkdown = useCallback(() => {
+    const blocks = stages
+      .map((s) => {
+        const userReplies = (s.messages ?? []).filter((m) => m.sender === 'director');
+        if (userReplies.length === 0) return '';
+        const ag = AGENTS[s.agentId];
+        return `### ${s.title} (${ag.name}${ag.sourceAgentSlug ? ` / ${ag.sourceAgentSlug}` : ''})\n${userReplies
+          .map((m) => `- **Giám đốc (${m.time}):** ${m.text}`)
+          .join('\n')}`;
+      })
+      .filter(Boolean);
+    return blocks.length > 0 ? `\n## Trao đổi & Chỉ đạo trực tiếp trong Studio 3D\n${blocks.join('\n\n')}\n` : '';
+  }, [stages]);
+
   const handleDownloadPackage = useCallback(() => {
+    const exportAgent = deptAgents.find((a) => a.stageId === 'export')!;
     const payload = {
       platform: 'Antigravity-First 3D Art Director Studio (0đ)',
+      department: DEPARTMENTS[departmentId].name,
       track: template.label,
       exportedAt: new Date().toISOString(),
       brief,
@@ -458,6 +776,7 @@ export function App() {
       layout,
       visual,
       qa: template.qa,
+      stages,
       exportProfiles: exportData.profiles.filter((p) => p.selected),
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -467,10 +786,11 @@ export function App() {
     a.download = `design-handoff-${trackId}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    pushFeed('kiri', 'Kiri', `Đã tải xuống file bàn giao design-handoff-${trackId}.json!`, AGENTS.kiri.color);
-  }, [brief, exportData.profiles, layout, moodboard, pushFeed, template, trackId, visual]);
+    pushFeed(exportAgent.id, exportAgent.name, `Đã tải xuống file bàn giao design-handoff-${trackId}.json!`, exportAgent.color);
+  }, [brief, departmentId, deptAgents, exportData.profiles, layout, moodboard, pushFeed, stages, template, trackId, visual]);
 
   const handleDownloadMarkdown = useCallback(() => {
+    const exportAgent = deptAgents.find((a) => a.stageId === 'export')!;
     const pinNotes = (visual.pins ?? [])
       .map((p, i) => `- Ghim #${i + 1} (${p.x}%, ${p.y}%): ${p.note}`)
       .join('\n');
@@ -480,7 +800,7 @@ export function App() {
       .join('\n');
 
     const md = `# ${brief.projectName}
-> Mảng thiết kế: **${template.label}** | Nền tảng: **Antigravity-First (0đ)**
+> Phòng ban: **${DEPARTMENTS[departmentId].name}** | Mảng: **${template.label}** | Hạ tầng: **Antigravity-First (0đ)**
 
 ## 1. Creative Brief
 - **Mục tiêu:** ${brief.clientGoal}
@@ -503,7 +823,7 @@ export function App() {
 \`\`\`
 ${visual.prompt}
 \`\`\`
-${pinNotes ? `\n### Ghim chỉnh sửa trên ảnh\n${pinNotes}\n` : ''}
+${pinNotes ? `\n### Ghim chỉnh sửa trên ảnh\n${pinNotes}\n` : ''}${buildQaSummaryMarkdown()}
 ## 5. Gói xuất & Hậu kỳ (ưu tiên Free 0đ)
 ${selectedTools || '- Chưa chọn gói xuất.'}
 `;
@@ -514,15 +834,25 @@ ${selectedTools || '- Chưa chọn gói xuất.'}
     a.download = `creative-brief-${trackId}.md`;
     a.click();
     URL.revokeObjectURL(url);
-    pushFeed('kiri', 'Kiri', `Đã tải xuống creative-brief-${trackId}.md sẵn sàng dán vào Docs/Notion!`, AGENTS.kiri.color);
-  }, [brief, exportData.profiles, layout, moodboard, pushFeed, template.label, trackId, visual.pins, visual.prompt]);
+    pushFeed(exportAgent.id, exportAgent.name, `Đã tải xuống creative-brief-${trackId}.md sẵn sàng dán vào Docs/Notion!`, exportAgent.color);
+  }, [brief, buildQaSummaryMarkdown, departmentId, deptAgents, exportData.profiles, layout, moodboard, pushFeed, template.label, trackId, visual.pins, visual.prompt]);
 
   const handleCopyAntigravityPrompt = useCallback(async () => {
+    const exportAgent = deptAgents.find((a) => a.stageId === 'export')!;
     const pinSummary = (visual.pins ?? [])
       .map((p, i) => `#${i + 1} (${p.x}%,${p.y}%): ${p.note}`)
       .join('; ');
+    const qaLines = stages
+      .flatMap((s) =>
+        (s.messages ?? [])
+          .filter((m) => m.sender === 'director')
+          .map((m) => `  + [${s.title} / ${AGENTS[s.agentId].name}]: ${m.text}`)
+      )
+      .join('\n');
+
     const prompt = [
-      `Hãy tiếp tục dự án thiết kế đồ họa "${brief.projectName}" (${template.label}) theo đúng quy trình 6 chốt duyệt Human-in-the-Loop:`,
+      `Hãy chạy skill art-director-workflow cho dự án "${brief.projectName}" (${DEPARTMENTS[departmentId].name} · ${template.label}):`,
+      `- Bước hiện tại trong Studio 3D: ${getStageTitle(departmentId, activeStageId)}`,
       `- Mục tiêu: ${brief.clientGoal}`,
       `- Đối tượng: ${brief.targetAudience}`,
       `- Tone & Mood: ${brief.toneMood}`,
@@ -530,6 +860,7 @@ ${selectedTools || '- Chưa chọn gói xuất.'}
       `- Bố cục: "${layout.headline}" / "${layout.subheadline}" / CTA "${layout.cta}" (${layout.aspectRatio})`,
       `- Visual Prompt: ${visual.prompt}`,
       pinSummary ? `- Ghim chỉnh sửa trực tiếp trên ảnh: ${pinSummary}` : '',
+      qaLines ? `- Câu trả lời & góp ý trực tiếp của tôi trong xưởng 3D:\n${qaLines}` : '',
       `- Xuất bản ưu tiên công cụ 0đ: ${exportData.profiles.filter((p) => p.selected).map((p) => p.name).join(', ')}`,
     ]
       .filter(Boolean)
@@ -539,8 +870,13 @@ ${selectedTools || '- Chưa chọn gói xuất.'}
     } catch {
       // ignore clipboard errors in sandbox
     }
-    pushFeed('kiri', 'Kiri', 'Đã sao chép Prompt tổng hợp để bạn dán chạy miễn phí ngay trong Antigravity!', AGENTS.kiri.color);
-  }, [brief, exportData.profiles, layout, moodboard, pushFeed, template.label, visual.pins, visual.prompt]);
+    pushFeed(
+      exportAgent.id,
+      exportAgent.name,
+      'Đã sao chép Prompt tổng hợp (kèm toàn bộ hỏi-đáp & ghim ảnh) để dán chạy trong Antigravity!',
+      exportAgent.color
+    );
+  }, [activeStageId, brief, departmentId, deptAgents, exportData.profiles, layout, moodboard, pushFeed, stages, template.label, visual.pins, visual.prompt]);
 
   // Auto-save active project to localStorage (0đ client-side persistence)
   useEffect(() => {
@@ -549,6 +885,7 @@ ${selectedTools || '- Chưa chọn gói xuất.'}
         p.id === currentProjectId
           ? {
               ...p,
+              departmentId,
               trackId,
               name: brief.projectName || p.name,
               updatedAt: nowTime(),
@@ -566,41 +903,11 @@ ${selectedTools || '- Chưa chọn gói xuất.'}
       try {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
       } catch {
-        // ignore quota limits if very large images uploaded
+        // ignore quota limits
       }
       return updated;
     });
-  }, [activeStageId, brief, currentProjectId, exportData, feed, layout, moodboard, stages, trackId, visual]);
-
-  const applyProjectSnapshot = useCallback(
-    (proj: SavedProject) => {
-      clearAllTimers();
-      setCurrentProjectId(proj.id);
-      setTrackId(proj.trackId);
-      setStages(proj.stages);
-      setActiveStageId(proj.activeStageId);
-      setBrief(proj.brief);
-      setMoodboard(proj.moodboard);
-      setLayout(proj.layout);
-      setVisual(proj.visual);
-      setExportData(proj.exportData);
-      setFeed(proj.feed);
-      const activeSt = proj.stages.find((s) => s.id === proj.activeStageId) ?? proj.stages[0];
-      setSelectedAgentId(activeSt.agentId);
-      const targets = {} as Record<AgentId, AgentRuntime>;
-      for (const a of AGENT_LIST) {
-        const st = proj.stages.find((s) => s.id === a.stageId);
-        if (st?.status === 'waiting_approval') {
-          targets[a.id] = { pos: a.reviewPos, lookAt: [0, 0, 0.25], pose: 'presenting', speech: a.greeting };
-        } else {
-          targets[a.id] = { pos: a.deskPos, lookAt: a.deskLookAt, pose: 'idle' };
-        }
-      }
-      setAgentTargets(targets);
-      setDrawerOpen(true);
-    },
-    [clearAllTimers]
-  );
+  }, [activeStageId, brief, currentProjectId, departmentId, exportData, feed, layout, moodboard, stages, trackId, visual]);
 
   const handleCreateProject = useCallback(
     (newTrackId: DesignTrackId, name: string) => {
@@ -651,32 +958,39 @@ ${selectedTools || '- Chưa chọn gói xuất.'}
   const hydrateFromFolderSession = useCallback(
     (session: AttachedFolderSession) => {
       setFolderSession(session);
+      const firstAgent = deptAgents[0];
       if (session.loadedState) {
         const st = session.loadedState;
+        const nextDept: DepartmentId =
+          st.departmentId ?? (st.trackId && TRACK_TEMPLATES[st.trackId]?.departmentId) ?? departmentId;
+        setDepartmentId(nextDept);
         if (st.trackId && TRACK_TEMPLATES[st.trackId]) setTrackId(st.trackId);
         if (st.brief) setBrief(st.brief);
         if (st.moodboard) setMoodboard(st.moodboard);
         if (st.layout) setLayout(st.layout);
         if (st.visual) setVisual(st.visual);
         if (st.exportData) setExportData(st.exportData);
-        if (st.stages && st.stages.length === STAGE_ORDER.length) setStages(st.stages);
+        if (st.stages && st.stages.length === STAGE_ORDER.length) {
+          setStages(st.stages);
+          setAgentTargets(buildAgentTargetsForStages(nextDept, st.stages));
+        }
         if (st.activeStageId) setActiveStageId(st.activeStageId);
         pushFeed(
-          'mina',
-          'Mina',
+          firstAgent.id,
+          firstAgent.name,
           `Đã gắn thư mục "${session.folderName}" và khôi phục tiến độ từ studio-state.json!`,
-          AGENTS.mina.color
+          firstAgent.color
         );
       } else {
         pushFeed(
-          'mina',
-          'Mina',
+          firstAgent.id,
+          firstAgent.name,
           `Đã gắn thư mục "${session.folderName}" (${session.files.length} file). Mời sếp nạp ảnh hoặc lưu hồ sơ về máy!`,
-          AGENTS.mina.color
+          firstAgent.color
         );
       }
     },
-    [pushFeed]
+    [departmentId, deptAgents, pushFeed]
   );
 
   const handleAttachLocalFolder = useCallback(async () => {
@@ -708,16 +1022,17 @@ ${selectedTools || '- Chưa chọn gói xuất.'}
     try {
       const rescanned = await rescanAttachedFolder(folderSession.handle);
       setFolderSession((prev) => (prev ? { ...prev, files: rescanned.files } : prev));
+      const moodAgent = deptAgents.find((a) => a.stageId === 'moodboard')!;
       pushFeed(
-        'lumi',
-        'Lumi',
+        moodAgent.id,
+        moodAgent.name,
         `Đã quét lại thư mục "${folderSession.folderName}" (${rescanned.files.length} file).`,
-        AGENTS.lumi.color
+        moodAgent.color
       );
     } finally {
       setIsFolderSyncing(false);
     }
-  }, [folderSession, pushFeed]);
+  }, [deptAgents, folderSession, pushFeed]);
 
   const handleSaveToLocalFolder = useCallback(async () => {
     if (!folderSession?.handle) {
@@ -727,6 +1042,7 @@ ${selectedTools || '- Chưa chọn gói xuất.'}
     try {
       const snapshot: SavedProject = {
         id: currentProjectId,
+        departmentId,
         trackId,
         name: brief.projectName,
         updatedAt: new Date().toISOString(),
@@ -747,9 +1063,10 @@ ${selectedTools || '- Chưa chọn gói xuất.'}
         .filter((p) => p.selected)
         .map((p) => `- **${p.name}** (${p.formats}) — ${p.note}`)
         .join('\n');
+      const qaSection = buildQaSummaryMarkdown();
 
       const briefMarkdown = `# ${brief.projectName}
-> Thư mục dự án: **${folderSession.folderName}** | Mảng: **${template.label}** | Hạ tầng: **Antigravity-First (0đ)**
+> Thư mục dự án: **${folderSession.folderName}** | Phòng ban: **${DEPARTMENTS[departmentId].name}** | Mảng: **${template.label}** | Hạ tầng: **Antigravity-First (0đ)**
 
 ## 1. Creative Brief
 - **Mục tiêu:** ${brief.clientGoal}
@@ -772,22 +1089,27 @@ ${selectedTools || '- Chưa chọn gói xuất.'}
 \`\`\`
 ${visual.prompt}
 \`\`\`
-${pinNotes ? `\n### Ghim chỉnh sửa trực tiếp trên ảnh\n${pinNotes}\n` : ''}
+${pinNotes ? `\n### Ghim chỉnh sửa trực tiếp trên ảnh\n${pinNotes}\n` : ''}${qaSection}
 ## 5. Gói xuất & Hậu kỳ (0đ)
 ${selectedTools || '- Chưa chọn gói xuất.'}
 `;
 
+      const activeSt = stages.find((s) => s.id === activeStageId);
+      const activeAg = activeSt ? AGENTS[activeSt.agentId] : deptAgents[0];
+
       const agTask = `# Nhiệm vụ tiếp theo cho Antigravity (Skill: art-director-workflow)
 
+- **Phòng ban:** ${DEPARTMENTS[departmentId].name}
+- **Agent phụ trách:** ${activeAg.name}${activeAg.sourceAgentSlug ? ` (${activeAg.sourceAgentSlug})` : ''}
 - **Dự án:** ${brief.projectName}
 - **Mảng thiết kế:** ${template.label}
-- **Bước hiện tại:** ${STAGE_TITLES[activeStageId]} (Trạng thái: ${stages.find((s) => s.id === activeStageId)?.status})
+- **Bước hiện tại:** ${getStageTitle(departmentId, activeStageId)} (Trạng thái: ${activeSt?.status})
 - **Bảng màu HEX:** ${moodboard.palette.join(', ')}
 - **Font:** ${moodboard.fontPairing}
 - **Prompt tạo hình:** ${visual.prompt}
-${pinNotes ? `\n## Các điểm ghim cần chỉnh sửa trên ảnh\n${pinNotes}\n` : ''}
+${pinNotes ? `\n## Các điểm ghim cần chỉnh sửa trên ảnh\n${pinNotes}\n` : ''}${qaSection}
 ## Yêu cầu cho AI
-Hãy đọc tệp \`studio-state.json\` và \`creative-brief.md\` trong thư mục này, thực hiện đúng công đoạn hiện tại, lưu file/ảnh kết quả mới vào lại thư mục này và **dừng chờ Giám đốc Sáng tạo duyệt** trước khi sang bước tiếp theo.
+Hãy đọc tệp \`studio-state.json\` và \`creative-brief.md\` trong thư mục này, thực hiện đúng công đoạn hiện tại bằng vai trò **${activeAg.name}**, lưu file/ảnh kết quả mới vào lại thư mục này và **dừng chờ Giám đốc Sáng tạo duyệt** trước khi sang bước tiếp theo.
 `;
 
       await writeTextFileToFolder(folderSession.handle, 'studio-state.json', JSON.stringify(snapshot, null, 2));
@@ -798,11 +1120,12 @@ Hãy đọc tệp \`studio-state.json\` và \`creative-brief.md\` trong thư m�
       setFolderLastSavedAt(savedTime);
       const rescanned = await rescanAttachedFolder(folderSession.handle);
       setFolderSession((prev) => (prev ? { ...prev, files: rescanned.files } : prev));
+      const exportAgent = deptAgents.find((a) => a.stageId === 'export')!;
       pushFeed(
-        'kiri',
-        'Kiri',
+        exportAgent.id,
+        exportAgent.name,
         `Đã lưu trực tiếp studio-state.json, creative-brief.md và antigravity-task.md vào thư mục "${folderSession.folderName}"!`,
-        AGENTS.kiri.color
+        exportAgent.color
       );
     } finally {
       setIsFolderSyncing(false);
@@ -810,7 +1133,10 @@ Hãy đọc tệp \`studio-state.json\` và \`creative-brief.md\` trong thư m�
   }, [
     activeStageId,
     brief,
+    buildQaSummaryMarkdown,
     currentProjectId,
+    departmentId,
+    deptAgents,
     exportData,
     feed,
     folderSession,
@@ -826,6 +1152,7 @@ Hãy đọc tệp \`studio-state.json\` và \`creative-brief.md\` trong thư m�
   const handleSendImageToMoodboard = useCallback(
     (file: LocalFolderFile) => {
       if (!file.previewUrl) return;
+      const moodAgent = deptAgents.find((a) => a.stageId === 'moodboard')!;
       setMoodboard((prev) => ({
         ...prev,
         references: [
@@ -833,14 +1160,15 @@ Hãy đọc tệp \`studio-state.json\` và \`creative-brief.md\` trong thư m�
           { id: `local-${Date.now()}-${Math.random()}`, name: file.name, dataUrl: file.previewUrl! },
         ].slice(0, 12),
       }));
-      pushFeed('lumi', 'Lumi', `Đã đưa ảnh "${file.name}" từ thư mục máy vào Moodboard!`, AGENTS.lumi.color);
+      pushFeed(moodAgent.id, moodAgent.name, `Đã đưa ảnh "${file.name}" từ thư mục máy vào Moodboard!`, moodAgent.color);
     },
-    [pushFeed]
+    [deptAgents, pushFeed]
   );
 
   const handleSendImageToVisual = useCallback(
     (file: LocalFolderFile) => {
       if (!file.previewUrl) return;
+      const visualAgent = deptAgents.find((a) => a.stageId === 'visual')!;
       const customId = `folder-${Date.now()}`;
       setVisual((prev) => ({
         ...prev,
@@ -857,15 +1185,21 @@ Hãy đọc tệp \`studio-state.json\` và \`creative-brief.md\` trong thư m�
         ],
       }));
       setActiveStageId('visual');
-      setSelectedAgentId('piko');
+      setSelectedAgentId(visualAgent.id);
       setDrawerOpen(true);
-      pushFeed('piko', 'Piko', `Đã mở "${file.name}" trên bảng duyệt Visual để sếp góp ý và ghim tọa độ!`, AGENTS.piko.color);
+      pushFeed(
+        visualAgent.id,
+        visualAgent.name,
+        `Đã mở "${file.name}" trên bảng duyệt Visual để sếp góp ý và ghim tọa độ!`,
+        visualAgent.color
+      );
     },
-    [folderSession?.folderName, pushFeed]
+    [deptAgents, folderSession?.folderName, pushFeed]
   );
 
   const handleImportAllImagesToMoodboard = useCallback(() => {
     if (!folderSession) return;
+    const moodAgent = deptAgents.find((a) => a.stageId === 'moodboard')!;
     const imgs = folderSession.files.filter((f) => f.kind === 'image' && f.previewUrl).slice(0, 9);
     if (imgs.length === 0) return;
     setMoodboard((prev) => ({
@@ -879,22 +1213,28 @@ Hãy đọc tệp \`studio-state.json\` và \`creative-brief.md\` trong thư m�
         })),
       ].slice(0, 12),
     }));
-    pushFeed('lumi', 'Lumi', `Đã nạp ${imgs.length} ảnh từ "${folderSession.folderName}" vào Moodboard!`, AGENTS.lumi.color);
-  }, [folderSession, pushFeed]);
+    pushFeed(
+      moodAgent.id,
+      moodAgent.name,
+      `Đã nạp ${imgs.length} ảnh từ "${folderSession.folderName}" vào Moodboard!`,
+      moodAgent.color
+    );
+  }, [deptAgents, folderSession, pushFeed]);
 
   const activeStage = useMemo(
     () => stages.find((s) => s.id === activeStageId) ?? stages[0],
     [activeStageId, stages]
   );
-  const activeAgent = AGENTS[activeStage.agentId];
+  const activeAgent = AGENTS[activeStage.agentId] ?? deptAgents[0];
   const waitingStage = stages.find((s) => s.status === 'waiting_approval');
   const allApproved = stages.every((s) => s.status === 'approved');
 
   return (
     <div className="studio-shell">
-      {/* 3D Isometric Studio Canvas */}
+      {/* 3D Isometric Studio Canvas (Same Beloved Layout for Both Departments) */}
       <div className="studio-canvas-wrap">
         <StudioScene
+          agents={deptAgents}
           stages={stages}
           activeStageId={activeStageId}
           selectedAgentId={selectedAgentId}
@@ -907,11 +1247,20 @@ Hãy đọc tệp \`studio-state.json\` và \`creative-brief.md\` trong thư m�
       {/* Top Floating Bar */}
       <header className="top-bar">
         <div className="brand-card">
-          <div className="brand-mark">
-            <Palette size={20} />
+          <div
+            className="brand-mark"
+            style={
+              departmentId === 'esports'
+                ? { background: 'linear-gradient(135deg, #16334a 0%, #1c8596 100%)' }
+                : undefined
+            }
+          >
+            {departmentId === 'esports' ? <Gamepad2 size={20} /> : <Palette size={20} />}
           </div>
           <div>
-            <h1 className="brand-title">Xưởng Thiết Kế AI 3D</h1>
+            <h1 className="brand-title">
+              {departmentId === 'esports' ? 'Veloce Esports 3D Studio' : 'Xưởng Thiết Kế AI 3D'}
+            </h1>
             <div className="brand-sub">
               <span className={`status-dot ${waitingStage ? 'waiting' : ''}`} />
               {allApproved
@@ -924,6 +1273,28 @@ Hãy đọc tệp \`studio-state.json\` và \`creative-brief.md\` trong thư m�
         </div>
 
         <div className="top-actions">
+          {/* 2-Department Switcher */}
+          <div className="dept-switcher" role="tablist" aria-label="Chọn phòng ban Studio">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={departmentId === 'design'}
+              className={`dept-tab ${departmentId === 'design' ? 'active' : ''}`}
+              onClick={() => handleSwitchDepartment('design')}
+            >
+              <Palette size={13} /> Phòng Thiết Kế
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={departmentId === 'esports'}
+              className={`dept-tab esports ${departmentId === 'esports' ? 'active' : ''}`}
+              onClick={() => handleSwitchDepartment('esports')}
+            >
+              <Gamepad2 size={13} /> Phòng Esports
+            </button>
+          </div>
+
           <div className="track-select-wrap">
             <Layers size={14} color="var(--terracotta)" />
             <select
@@ -932,7 +1303,7 @@ Hãy đọc tệp \`studio-state.json\` và \`creative-brief.md\` trong thư m�
               onChange={(e) => resetStudioForTrack(e.target.value as DesignTrackId)}
               aria-label="Chọn mảng thiết kế"
             >
-              {Object.values(TRACK_TEMPLATES).map((t) => (
+              {deptTracks.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.shortLabel}
                 </option>
@@ -997,7 +1368,9 @@ Hãy đọc tệp \`studio-state.json\` và \`creative-brief.md\` trong thư m�
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <MessageCircle size={13} /> Hoạt động Studio
           </span>
-          <span style={{ color: 'var(--sage)', fontSize: 10.5 }}>6 Agents · Live</span>
+          <span style={{ color: 'var(--sage)', fontSize: 10.5 }}>
+            {DEPARTMENTS[departmentId].badge} · Live
+          </span>
         </div>
         <div className="feed-list">
           {feed.map((entry) => (
@@ -1056,6 +1429,7 @@ Hãy đọc tệp \`studio-state.json\` và \`creative-brief.md\` trong thư m�
           onChangeLayout={setLayout}
           onChangeVisual={setVisual}
           onChangeExport={setExportData}
+          onSendMessage={handleSendMessage}
           onApprove={handleApproveStage}
           onRequestRevision={handleRequestRevision}
           onDownloadPackage={handleDownloadPackage}
@@ -1067,7 +1441,7 @@ Hãy đọc tệp \`studio-state.json\` và \`creative-brief.md\` trong thư m�
       {/* Bottom 6-Stage Workflow Stepper */}
       <nav className="stepper-dock" aria-label="Tiến trình quy trình thiết kế">
         {stages.map((s, idx) => {
-          const agent = AGENTS[s.agentId];
+          const agent = AGENTS[s.agentId] ?? deptAgents[idx];
           const stateLabel =
             s.status === 'approved'
               ? 'Đã duyệt'

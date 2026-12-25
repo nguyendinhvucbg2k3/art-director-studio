@@ -1,0 +1,505 @@
+import type { AgentProfile, DesignTrackId, StageId, TrackTemplate } from '../types/studio';
+
+export const ESPORTS_STAGE_TITLES: Record<StageId, string> = {
+  brief: 'Kế hoạch KV',
+  moodboard: 'Key Visual',
+  layout: 'OBS 16:9',
+  visual: 'Motion & Pack',
+  qa: 'QA Broadcast',
+  export: 'Auto .jsx',
+};
+
+export const ESPORTS_AGENTS: Record<
+  'v_producer' | 'v_art' | 'v_obs' | 'v_motion' | 'v_qa' | 'v_auto',
+  AgentProfile
+> = {
+  v_producer: {
+    id: 'v_producer',
+    departmentId: 'esports',
+    sourceAgentSlug: 'veloce-esports-producer',
+    name: 'V-Producer',
+    role: 'Sản xuất Giải đấu & Social Pack (veloce-esports-producer)',
+    shortRole: 'Producer',
+    stageId: 'brief',
+    color: '#d97757',
+    accentColor: '#faeae3',
+    deskPos: [-3.4, 0, -2.5],
+    deskLookAt: [-3.4, 0, -4.0],
+    reviewPos: [-1.15, 0, 1.35],
+    greeting: 'Em đã lên khung giải đấu & Social Pack từ KV gốc, sếp duyệt nhé!',
+    accessory: 'glasses',
+    propKind: 'clipboard',
+    initialQuestion:
+      'Sếp chốt giúp em: giải đấu lần này đánh bộ môn nào (Liên Quân AOV hay TFT), tổng giải thưởng bao nhiêu và cần những hạng mục in ấn nào (Thẻ BTC, Standee, Backdrop)?',
+    quickAnswers: [
+      'Liên Quân Mobile (AOV) · 10 Triệu · Full Social + Thẻ BTC',
+      'Đấu Trường Chân Lý (TFT) · 8 người · Online + OBS Kit',
+      'Kèm Proposal Xin Tài Trợ (Kim Cương / Vàng / Bạc)',
+    ],
+  },
+  v_art: {
+    id: 'v_art',
+    departmentId: 'esports',
+    sourceAgentSlug: 'veloce-art-director',
+    name: 'V-ArtDir',
+    role: 'Định hướng Key Visual & Brand (veloce-art-director)',
+    shortRole: 'Art Dir',
+    stageId: 'moodboard',
+    color: '#5d8c68',
+    accentColor: '#e6f0e8',
+    deskPos: [0.0, 0, -2.9],
+    deskLookAt: [0.0, 0, -4.2],
+    reviewPos: [0.0, 0, 1.55],
+    greeting: 'Mình đã chốt hệ màu Key Visual sắc nét, sạch particle rối mắt!',
+    accessory: 'beret',
+    propKind: 'palette',
+    initialQuestion:
+      'Sếp muốn Key Visual đi theo hướng tối giản hiện đại chuẩn ĐTDV/AIC (mảng hình học sắc nét, không chữ 3D sến) hay thêm điểm nhấn vàng ánh kim cho chung kết?',
+    quickAnswers: [
+      'Chuẩn ĐTDV/AIC sắc nét — không particle rối mắt',
+      'Thêm điểm nhấn Gold ánh kim cho Grand Finals',
+      'Giữ đúng 100% bảng màu & logo BTC trong thư mục máy',
+    ],
+  },
+  v_obs: {
+    id: 'v_obs',
+    departmentId: 'esports',
+    sourceAgentSlug: 'veloce-obs-broadcast',
+    name: 'V-OBS',
+    role: 'Kiến trúc OBS Broadcast 16:9 (veloce-obs-broadcast)',
+    shortRole: 'OBS 16:9',
+    stageId: 'layout',
+    color: '#d89b48',
+    accentColor: '#f9efd9',
+    deskPos: [3.3, 0, -2.4],
+    deskLookAt: [3.3, 0, -3.9],
+    reviewPos: [1.15, 0, 1.35],
+    greeting: 'Em đã canh chuẩn khung 1920x1080 No-Cam & Safe-Zone in-game!',
+    accessory: 'beanie',
+    propKind: 'pencil',
+    initialQuestion:
+      'Giải lần này lấy nguồn hình qua chế độ Trọng tài (Spectator) hay chiếu màn hình điện thoại/PC trực tiếp? Mặc định em để No-Cam (không khung webcam) theo chuẩn Veloce nhé sếp?',
+    quickAnswers: [
+      'Giữ mặc định No-Cam · Hỗ trợ cả Spectator & Phone Mirror',
+      'Full 16:9 PC Capture (TFT) + Thanh BXH Mini Live',
+      'Bật thêm 2 khung Caster Cam nhỏ ở màn hình nghỉ',
+    ],
+  },
+  v_motion: {
+    id: 'v_motion',
+    departmentId: 'esports',
+    sourceAgentSlug: 'veloce-motion-content',
+    name: 'V-Motion',
+    role: 'Teaser Intro, Motion & Fanpage (veloce-motion-content)',
+    shortRole: 'Motion',
+    stageId: 'visual',
+    color: '#458e98',
+    accentColor: '#e3f1f3',
+    deskPos: [3.5, 0, 1.4],
+    deskLookAt: [4.6, 0, 1.4],
+    reviewPos: [1.35, 0, 0.2],
+    greeting: 'Bản xem trước KV & khung Broadcast/Teaser sẵn sàng mời sếp chấm!',
+    accessory: 'goggles',
+    propKind: 'brush',
+    initialQuestion:
+      'Teaser mở màn sếp muốn giữ bí mật thông tin ("Coming Soon" thuần hype) hay công bố luôn ngày thi đấu & lịch Fanpage hàng tuần?',
+    quickAnswers: [
+      'Teaser Coming Soon thuần hype — nhạc cinematic nhịp nhanh',
+      'Công bố luôn Timeline + Bộ bài Fanpage tuần này',
+      'Làm thêm bản Case Study gọn gàng để đăng Behance',
+    ],
+  },
+  v_qa: {
+    id: 'v_qa',
+    departmentId: 'esports',
+    sourceAgentSlug: 'veloce-system-verifier',
+    name: 'V-QA',
+    role: 'Kiểm định Safe-Zone, E2E & In ấn (veloce-system-verifier)',
+    shortRole: 'QA E2E',
+    stageId: 'qa',
+    color: '#5c6b7a',
+    accentColor: '#e8edf1',
+    deskPos: [-3.5, 0, 1.5],
+    deskLookAt: [-4.6, 0, 1.5],
+    reviewPos: [-1.35, 0, 0.2],
+    greeting: 'Tớ đã kiểm tra Safe-Zone Minimap, UTF-8 tiếng Việt và tràn lề 3mm!',
+    accessory: 'monocle',
+    propKind: 'loupe',
+    initialQuestion:
+      'Tớ đã soát lỗi che Minimap, dấu tiếng Việt UTF-8 và độ phân giải 300 DPI. Sếp có muốn bổ sung kiểm tra thêm màn hình điện thoại nhỏ hay file nguồn OBS Browser Source không?',
+    quickAnswers: [
+      'Kiểm tra kỹ độ rõ chữ khi xem livestream trên điện thoại',
+      'Xác nhận file PDF in thẻ BTC tách đúng Trang 1 mặt trước / Trang 2 mặt sau',
+      'Đã đạt yêu cầu — cho sang bước xuất tự động',
+    ],
+  },
+  v_auto: {
+    id: 'v_auto',
+    departmentId: 'esports',
+    sourceAgentSlug: 'veloce-adobe-automator',
+    name: 'V-Auto',
+    role: 'Tự động hóa .jsx & Xuất gói (veloce-adobe-automator)',
+    shortRole: 'Auto .jsx',
+    stageId: 'export',
+    color: '#bf6476',
+    accentColor: '#f7e6ea',
+    deskPos: [-1.9, 0, 3.0],
+    deskLookAt: [-1.9, 0, 4.3],
+    reviewPos: [0.0, 0, -1.05],
+    greeting: 'Script ExtendScript (.jsx) điền tên hàng loạt & gói xuất đã sẵn sàng!',
+    accessory: 'headphones',
+    propKind: 'tube',
+    initialQuestion:
+      'Sếp có file danh sách CSV/Excel tuyển thủ hoặc BTC để em sinh script Photoshop `.jsx` (giữ nguyên Layer Styles & dấu tiếng Việt) điền tên hàng loạt không?',
+    quickAnswers: [
+      'Có — xuất kèm script .jsx điền Tên + IGN + Vai trò cho Thẻ BTC & Lineup',
+      'Xuất gói OBS 16:9 PNG Alpha + Creative Brief + Spec JSON',
+      'Xuất file mẫu Canva/Figma Free để team truyền thông tự sửa lịch đấu',
+    ],
+  },
+};
+
+export const ESPORTS_TRACK_TEMPLATES: Record<'esports_aov' | 'esports_tft' | 'esports_event', TrackTemplate> = {
+  esports_aov: {
+    id: 'esports_aov',
+    departmentId: 'esports',
+    label: 'Liên Quân Mobile (AOV · ĐTDV/AIC)',
+    shortLabel: 'Esports · AOV',
+    description: 'Key Visual giải đấu, OBS Broadcast 16:9 (No-Cam, Safe-Zone) & Social Pack.',
+    brief: {
+      projectName: 'Phenikaa AOV Championship — Mùa Xuân 2027',
+      clientGoal:
+        'Xây dựng bộ nhận diện giải đấu Liên Quân Mobile chuẩn phát sóng ĐTDV/AIC sắc nét, đồng bộ 100% từ Key Visual sang OBS Broadcast 16:9 và Social Pack.',
+      targetAudience: 'Sinh viên, tuyển thủ bán chuyên và khán giả livestream Liên Quân Mobile.',
+      toneMood: 'Sắc nét, chuyên nghiệp, tốc độ, tối giản hiện đại (không chữ 3D sến)',
+      deliverables: 'Key Visual 4K, OBS In-Game 16:9 (No-Cam), Bracket/Lineup Pack, Thẻ BTC 2 mặt PDF',
+    },
+    moodboard: {
+      selectedOptionId: 'aov-dtdv',
+      palette: ['#0E1726', '#16B5D8', '#E2B44C', '#F6F8FB'],
+      fontPairing: 'Anton / Barlow Condensed Bold + Be Vietnam Pro',
+      directionNote:
+        'Tương phản cao nền xanh navy đậm, mảng cắt vát góc nhọn hiện đại, điểm nhấn xanh cyan & vàng ánh kim. Tuyệt đối tránh chấm particle nhiễu.',
+      options: [
+        {
+          id: 'aov-dtdv',
+          title: 'ĐTDV / AIC Sắc Nét',
+          desc: 'Navy đậm + Electric Cyan + Gold, gọn gàng chuẩn sóng trực tiếp.',
+          colors: ['#0E1726', '#16B5D8', '#E2B44C', '#F6F8FB'],
+        },
+        {
+          id: 'aov-crimson',
+          title: 'Grand Finals Đỏ Vàng',
+          desc: 'Tăng kịch tính cho trận Chung kết BO5 với đỏ thẫm và vàng kim.',
+          colors: ['#16131A', '#D94343', '#E6B84C', '#FAF7F2'],
+        },
+      ],
+    },
+    layout: {
+      headline: 'GRAND FINALS · BEST OF 5',
+      subheadline: 'TEAM VALOR vs TEAM DYNASTY · Khung OBS 1920×1080 60fps (No-Cam Default)',
+      cta: 'SAFE-ZONE: Chừa trống Minimap, Score Bar, Skill HUD & Kill Feed',
+      compositionStyle: 'OBS 16:9 Alpha Transparency — tương thích cả Spectator & Phone Mirror',
+      aspectRatio: '16:9 (1920 × 1080 · 60fps)',
+    },
+    visual: {
+      prompt:
+        'Sleek modern esports tournament broadcast key visual and 16:9 HUD graphics for Arena of Valor championship, deep navy, electric cyan and metallic gold geometric frames, crisp clean layout, zero particle clutter',
+      selectedVariantId: 'aov-a',
+      engine: 'Flux / ComfyUI',
+      variants: [
+        {
+          id: 'aov-a',
+          label: 'Phương án A · Broadcast HUD',
+          engine: 'veloce-obs-broadcast',
+          imageUrl: `${import.meta.env.BASE_URL}assets/esports-aov.jpg`,
+          styleNote: 'Khung tỷ số trên gọn, tương phản mạnh, dễ đọc cả trên điện thoại.',
+        },
+        {
+          id: 'aov-b',
+          label: 'Phương án B · Social & Standings',
+          engine: 'veloce-esports-producer',
+          imageUrl: `${import.meta.env.BASE_URL}assets/esports-tft.jpg`,
+          styleNote: 'Đồng bộ DNA hình học sang bộ bài đăng Matchday, MVP và BXH.',
+        },
+      ],
+    },
+    qa: {
+      overallScore: 95,
+      summary:
+        'Bố cục 16:9 đạt chuẩn không che Minimap và thanh kỹ năng. Đã xác nhận tắt mặc định khung webcam theo quy chuẩn Veloce OBS.',
+      checks: [
+        {
+          id: 'e1',
+          label: 'Safe-Zone In-Game (Minimap / HUD / Kill Feed)',
+          score: '97/100',
+          status: 'pass',
+          note: 'Hoạt động sạch trên cả Spectator Mode và Phone Mirror.',
+        },
+        {
+          id: 'e2',
+          label: 'Tiếng Việt UTF-8 & Độ rõ trên Mobile Stream',
+          score: '94/100',
+          status: 'pass',
+          note: 'Font hiển thị rõ dấu sắc/hỏi/ngã ở độ phân giải 720p.',
+        },
+        {
+          id: 'e3',
+          label: 'Chuẩn in Thẻ BTC (300 DPI · CMYK · Bleed 3mm)',
+          score: '92/100',
+          status: 'warn',
+          note: 'Nhớ tách Mặt trước (Trang 1) và Mặt sau (Trang 2) khi xuất PDF in.',
+        },
+      ],
+    },
+    exportData: {
+      handoffNote: 'Sẵn sàng xuất gói OBS PNG Alpha 16:9, script Photoshop .jsx điền tên hàng loạt và Brief.',
+      profiles: [
+        {
+          id: 'es-obs',
+          name: 'OBS Broadcast 16:9 Kit',
+          tool: 'Standard',
+          formats: 'PNG Alpha 1920×1080 + Browser Source HTML',
+          note: 'Tách riêng In-Game, Ban/Pick, Waiting & Match Summary (No-Cam).',
+          selected: true,
+        },
+        {
+          id: 'es-jsx',
+          name: 'Adobe ExtendScript (.jsx) Batch',
+          tool: 'Adobe',
+          formats: 'Script .jsx (ES3) + CSV mẫu điền Lineup/Thẻ BTC',
+          note: 'Giữ nguyên Layer Styles (Drop Shadow, Gradient, Stroke) và UTF-8.',
+          selected: true,
+        },
+        {
+          id: 'es-social',
+          name: 'Canva / Figma Social Rollout',
+          tool: 'Canva',
+          formats: 'Template Teaser, Timeline, Matchday, MVP',
+          note: 'Team truyền thông tự cập nhật tỷ số nhanh trong ngày thi đấu.',
+          selected: true,
+        },
+      ],
+    },
+  },
+  esports_tft: {
+    id: 'esports_tft',
+    departmentId: 'esports',
+    label: 'Đấu Trường Chân Lý (TFT · 8-Player)',
+    shortLabel: 'Esports · TFT',
+    description: 'OBS 16:9 PC Capture + Live Mini Standings Ticker, BXH 8 người & Social Pack.',
+    brief: {
+      projectName: 'Veloce TFT Tactician Cup — 8-Player Lobby',
+      clientGoal:
+        'Tạo hệ thống đồ họa giải Đấu Trường Chân Lý chuẩn 16:9 PC Capture kèm thanh BXH Mini Standings trực tiếp không che giao diện game.',
+      targetAudience: 'Cộng đồng cờ thủ TFT và khán giả theo dõi giải đấu cộng đồng/sinh viên.',
+      toneMood: 'Tinh gọn, chiến thuật, sang trọng với tông ngọc lam & vàng kim',
+      deliverables: 'Key Visual, OBS 16:9 + Mini Standings Ticker, BXH 8 người, MVP & Matchday Pack',
+    },
+    moodboard: {
+      selectedOptionId: 'tft-emerald',
+      palette: ['#101B20', '#20B59A', '#E2B857', '#F4F7F6'],
+      fontPairing: 'Oswald / Space Grotesk + Be Vietnam Pro',
+      directionNote: 'Tông đá phiến tối làm nổi bật huy hiệu vàng Top 1–4 và thanh máu/điểm gọn gàng.',
+      options: [
+        {
+          id: 'tft-emerald',
+          title: 'Tactician Ngọc Lam',
+          desc: 'Đá phiến tối + Ngọc lam + Vàng kim cho bảng điểm 8 người siêu rõ.',
+          colors: ['#101B20', '#20B59A', '#E2B857', '#F4F7F6'],
+        },
+        {
+          id: 'tft-obsidian',
+          title: 'Obsidian Gold',
+          desc: 'Tối giản cao cấp cho vòng Lobby Chung kết.',
+          colors: ['#141418', '#D9A94E', '#4F8EA8', '#F8F6F2'],
+        },
+      ],
+    },
+    layout: {
+      headline: 'LOBBY STANDINGS · TOP 4 ADVANCE',
+      subheadline: 'Full 16:9 PC Capture + Compact Live Mini Standings Ticker (No-Cam)',
+      cta: 'CHECKPOINT: Cập nhật điểm sau mỗi Round qua state.json',
+      compositionStyle: '16:9 PC Capture + Thanh Ticker BXH gọn mép trên/dưới',
+      aspectRatio: '16:9 (1920 × 1080) & 4:5 Standings',
+    },
+    visual: {
+      prompt:
+        'Modern esports tournament social media graphic pack and 8-player auto-battler standings overlay, crisp geometric teal gold and obsidian cards, clean championship typography',
+      selectedVariantId: 'tft-a',
+      engine: 'Flux / ComfyUI',
+      variants: [
+        {
+          id: 'tft-a',
+          label: 'Phương án A · BXH & Pack',
+          engine: 'veloce-esports-producer',
+          imageUrl: `${import.meta.env.BASE_URL}assets/esports-tft.jpg`,
+          styleNote: 'Bảng 8 người phân cấp Top 1 rõ ràng, kèm thẻ Live Now & MVP.',
+        },
+        {
+          id: 'tft-b',
+          label: 'Phương án B · Broadcast Frame',
+          engine: 'veloce-obs-broadcast',
+          imageUrl: `${import.meta.env.BASE_URL}assets/esports-aov.jpg`,
+          styleNote: 'Tham chiếu cấu trúc khung phát sóng đồng bộ đa bộ môn.',
+        },
+      ],
+    },
+    qa: {
+      overallScore: 96,
+      summary: 'Thanh BXH Mini gọn gàng không đè lên shop tướng hay cột máu bên phải của TFT.',
+      checks: [
+        {
+          id: 't1',
+          label: 'Không che Shop Tướng & Cột máu bên phải TFT',
+          score: '98/100',
+          status: 'pass',
+          note: 'Đã giữ khoảng an toàn đầy đủ cho PC Capture 16:9.',
+        },
+        {
+          id: 't2',
+          label: 'Đọc nhanh điểm số Top 1–8',
+          score: '95/100',
+          status: 'pass',
+          note: 'Phân màu Top 1 vàng, Top 2–4 ngọc lam, Top 5–8 trung tính.',
+        },
+      ],
+    },
+    exportData: {
+      handoffNote: 'Đóng gói sẵn bộ Standings + OBS Ticker + Script điền tên 8 cờ thủ tự động.',
+      profiles: [
+        {
+          id: 'tft-obs',
+          name: 'OBS TFT Ticker & Standings',
+          tool: 'Standard',
+          formats: 'HTML Browser Source + PNG 1920×1080',
+          note: 'Đồng bộ bảng điểm trực tiếp không cần cài plugin trả phí.',
+          selected: true,
+        },
+        {
+          id: 'tft-jsx',
+          name: 'Photoshop .jsx Điền BXH 8 Người',
+          tool: 'Adobe',
+          formats: 'ExtendScript .jsx + CSV điểm số',
+          note: 'Tự động điền IGN & tổng điểm vào bảng Standings trong 3 giây.',
+          selected: true,
+        },
+        {
+          id: 'tft-canva',
+          name: 'Canva Free Matchday Pack',
+          tool: 'Canva',
+          formats: 'Standings, Live Now, Champion Card',
+          note: 'Đăng Fanpage ngay khi kết thúc game.',
+          selected: true,
+        },
+      ],
+    },
+  },
+  esports_event: {
+    id: 'esports_event',
+    departmentId: 'esports',
+    label: 'Social Pack & Proposal Tài Trợ',
+    shortLabel: 'Esports · Sự kiện',
+    description: 'Teaser Coming Soon, Timeline, Thẻ BTC/Tuyển thủ & Hồ sơ Xin Tài Trợ.',
+    brief: {
+      projectName: 'Hồ sơ Tài Trợ & Truyền Thông Giải Đấu Sinh Viên',
+      clientGoal:
+        'Xây dựng bộ ấn phẩm truyền thông đồng bộ từ Teaser đến Chung kết và bộ Proposal Xin Tài Trợ thuyết phục nhãn hàng (Kim Cương / Vàng / Bạc / Đồng Hành).',
+      targetAudience: 'Nhà tài trợ thương hiệu gaming/F&B và sinh viên toàn trường.',
+      toneMood: 'Chuyên nghiệp, năng lượng trẻ trung, minh bạch quyền lợi ROI',
+      deliverables: 'Proposal PDF, Teaser Storyboard, Timeline, Thẻ BTC 2 mặt, Standee/Backdrop',
+    },
+    moodboard: {
+      selectedOptionId: 'event-pro',
+      palette: ['#131B24', '#D97757', '#20B59A', '#FAF6F0'],
+      fontPairing: 'Barlow Condensed Bold + Be Vietnam Pro',
+      directionNote: 'Kết hợp sự bùng nổ của Esports với cấu trúc trình bày Proposal sạch sẽ dễ đọc cho đối tác doanh nghiệp.',
+      options: [
+        {
+          id: 'event-pro',
+          title: 'Esports Corporate Clean',
+          desc: 'Cân bằng giữa năng lượng giải đấu và độ tin cậy khi gửi nhà tài trợ.',
+          colors: ['#131B24', '#D97757', '#20B59A', '#FAF6F0'],
+        },
+        {
+          id: 'event-gold',
+          title: 'Championship Gold',
+          desc: 'Nhấn mạnh giá trị gói Kim Cương & Vàng trên trang quyền lợi.',
+          colors: ['#0E1726', '#E2B44C', '#16B5D8', '#F6F8FB'],
+        },
+      ],
+    },
+    layout: {
+      headline: 'COMING SOON · MÙA GIẢI MỚI SẮP KHỞI TRANH',
+      subheadline: 'Gói Tài Trợ: Kim Cương · Vàng · Bạc · Đồng Hành — Tối ưu nhận diện Online & Offline',
+      cta: 'Xem Bảng Quyền Lợi ROI & Timeline',
+      compositionStyle: 'Slide Proposal 16:9 + Carousel Đăng ký 4:5',
+      aspectRatio: '16:9 Proposal & 4:5 Social',
+    },
+    visual: {
+      prompt:
+        'Modern esports sponsorship deck and event graphic pack showcase on dark slate desk, teal gold and terracotta geometric accents, staff badge lanyard and social cards',
+      selectedVariantId: 'evt-a',
+      engine: 'Ideogram 4.6 (Chữ đẹp)',
+      variants: [
+        {
+          id: 'evt-a',
+          label: 'Phương án A · Event Kit & Thẻ',
+          engine: 'veloce-esports-producer',
+          imageUrl: `${import.meta.env.BASE_URL}assets/esports-tft.jpg`,
+          styleNote: 'Thẻ BTC dây đeo đồng bộ cùng hệ thống thẻ Matchday và Standings.',
+        },
+        {
+          id: 'evt-b',
+          label: 'Phương án B · Gói Tài Trợ OBS',
+          engine: 'veloce-motion-content',
+          imageUrl: `${import.meta.env.BASE_URL}assets/esports-aov.jpg`,
+          styleNote: 'Minh họa vị trí đặt logo nhà tài trợ trực tiếp trên sóng livestream.',
+        },
+      ],
+    },
+    qa: {
+      overallScore: 94,
+      summary: 'Cấu trúc Proposal rõ ràng 4 tầng tài trợ và quyền lợi đo lường được. Kiểm tra lại thông tin liên hệ BTC ở trang cuối.',
+      checks: [
+        {
+          id: 'v1',
+          label: 'Ma trận quyền lợi Nhà tài trợ (Logo KV, OBS, Booth)',
+          score: '96/100',
+          status: 'pass',
+          note: 'Trình bày rõ ràng, dễ so sánh giữa 4 gói.',
+        },
+        {
+          id: 'v2',
+          label: 'Phân trang in Thẻ BTC (Front = Page 1, Back = Page 2)',
+          score: '93/100',
+          status: 'pass',
+          note: 'Đúng chuẩn in 2 mặt nhà in, chừa tràn lề 3mm.',
+        },
+      ],
+    },
+    exportData: {
+      handoffNote: 'Xuất đầy đủ dàn ý Proposal, Storyboard Teaser và Script `.jsx` xuất thẻ BTC hàng loạt.',
+      profiles: [
+        {
+          id: 'evt-canva',
+          name: 'Canva Free Proposal Deck',
+          tool: 'Canva',
+          formats: 'Slide 16:9 + PDF gửi đối tác',
+          note: 'Dễ chỉnh sửa con số ngân sách và logo nhà tài trợ.',
+          selected: true,
+        },
+        {
+          id: 'evt-jsx',
+          name: 'Adobe .jsx Xuất Thẻ BTC Hàng Loạt',
+          tool: 'Adobe',
+          formats: 'Script .jsx + PDF 2 mặt 300dpi',
+          note: 'Điền tự động Họ tên, Nickname, Ban chuyên môn từ file CSV.',
+          selected: true,
+        },
+      ],
+    },
+  },
+};
+
+export const ESPORTS_TRACK_IDS: DesignTrackId[] = ['esports_aov', 'esports_tft', 'esports_event'];

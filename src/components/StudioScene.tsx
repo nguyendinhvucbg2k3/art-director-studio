@@ -3,15 +3,24 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, RoundedBox, ContactShadows } from '@react-three/drei';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import * as THREE from 'three';
-import { AGENT_LIST } from '../data/workflowData';
-import type { AgentId, AgentPose, CameraPreset, StageId, StageState } from '../types/studio';
+import type {
+  AgentId,
+  AgentPose,
+  AgentProfile,
+  CameraPreset,
+  StageId,
+  StageState,
+} from '../types/studio';
 import { AgentCharacter } from './AgentCharacter';
 
 interface StudioSceneProps {
+  agents: AgentProfile[];
   stages: StageState[];
   activeStageId: StageId;
   selectedAgentId: AgentId | null;
-  agentTargets: Record<AgentId, { pos: [number, number, number]; lookAt: [number, number, number]; pose: AgentPose; speech?: string }>;
+  agentTargets: Partial<
+    Record<AgentId, { pos: [number, number, number]; lookAt: [number, number, number]; pose: AgentPose; speech?: string }>
+  >;
   cameraPreset: CameraPreset;
   onSelectAgent: (agentId: AgentId) => void;
 }
@@ -282,6 +291,7 @@ function CameraRig({
 }
 
 export function StudioScene({
+  agents,
   stages,
   activeStageId,
   selectedAgentId,
@@ -290,9 +300,10 @@ export function StudioScene({
   onSelectAgent,
 }: StudioSceneProps) {
   const activeStage = stages.find((s) => s.id === activeStageId);
-  const followTarget: [number, number, number] = activeStage
-    ? agentTargets[activeStage.agentId].pos
-    : [0, 0, 0];
+  const followTarget: [number, number, number] =
+    activeStage && agentTargets[activeStage.agentId]
+      ? agentTargets[activeStage.agentId]!.pos
+      : [0, 0, 0];
 
   return (
     <Canvas
@@ -445,10 +456,14 @@ export function StudioScene({
         {/* Soft Studio Contact Shadows */}
         <ContactShadows position={[0, 0.01, 0]} opacity={0.28} scale={14} blur={2.4} far={5} color="#5a432e" />
 
-        {/* All 6 Cute 3D Cartoon Agents */}
-        {AGENT_LIST.map((agent) => {
+        {/* All 6 Cute 3D Cartoon Agents in Active Department */}
+        {agents.map((agent) => {
           const stage = stages.find((s) => s.id === agent.stageId);
-          const target = agentTargets[agent.id];
+          const target = agentTargets[agent.id] ?? {
+            pos: agent.deskPos,
+            lookAt: agent.deskLookAt,
+            pose: 'idle' as AgentPose,
+          };
           const isAwaitingApproval = stage?.status === 'waiting_approval';
           return (
             <AgentCharacter

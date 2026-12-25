@@ -266,7 +266,7 @@ export function AgentCharacter({
           </mesh>
 
           {/* Signature tiny hand prop */}
-          {agent.id === 'piko' && (
+          {agent.propKind === 'brush' && (
             <group position={[0.02, -0.26, 0.12]} rotation={[0.7, 0, 0.2]}>
               <mesh castShadow>
                 <cylinderGeometry args={[0.018, 0.022, 0.34, 8]} />
@@ -278,31 +278,31 @@ export function AgentCharacter({
               </mesh>
             </group>
           )}
-          {agent.id === 'mina' && (
+          {agent.propKind === 'clipboard' && (
             <mesh position={[0, -0.24, 0.12]} rotation={[-0.35, 0.1, 0]} castShadow>
               <boxGeometry args={[0.18, 0.22, 0.025]} />
               <meshStandardMaterial color="#c9a57e" roughness={0.65} />
             </mesh>
           )}
-          {agent.id === 'bo' && (
+          {agent.propKind === 'pencil' && (
             <mesh position={[0, -0.24, 0.1]} rotation={[0.8, 0, 0]} castShadow>
               <cylinderGeometry args={[0.018, 0.018, 0.28, 8]} />
               <meshStandardMaterial color="#f0b64d" roughness={0.5} />
             </mesh>
           )}
-          {agent.id === 'lumi' && (
+          {agent.propKind === 'palette' && (
             <mesh position={[0.02, -0.24, 0.11]} rotation={[0.2, 0.2, 0]} castShadow>
               <cylinderGeometry args={[0.11, 0.11, 0.02, 16]} />
               <meshStandardMaterial color="#efe3cc" roughness={0.7} />
             </mesh>
           )}
-          {agent.id === 'kiri' && (
+          {agent.propKind === 'tube' && (
             <mesh position={[0.02, -0.24, 0.1]} rotation={[0, 0, 0.45]} castShadow>
               <cylinderGeometry args={[0.042, 0.042, 0.28, 12]} />
               <meshStandardMaterial color="#f7e6ea" roughness={0.6} />
             </mesh>
           )}
-          {agent.id === 'taro' && (
+          {agent.propKind === 'loupe' && (
             <group position={[0, -0.22, 0.14]} rotation={[0.2, 0, 0]}>
               <mesh>
                 <torusGeometry args={[0.075, 0.015, 8, 16]} />

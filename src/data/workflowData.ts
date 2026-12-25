@@ -1,6 +1,47 @@
-import type { AgentProfile, DesignTrackId, StageId, TrackTemplate } from '../types/studio';
+import type {
+  AgentId,
+  AgentProfile,
+  DepartmentId,
+  DesignTrackId,
+  StageId,
+  TrackTemplate,
+} from '../types/studio';
+import {
+  ESPORTS_AGENTS,
+  ESPORTS_STAGE_TITLES,
+  ESPORTS_TRACK_TEMPLATES,
+} from './esportsData';
 
 export const STAGE_ORDER: StageId[] = ['brief', 'moodboard', 'layout', 'visual', 'qa', 'export'];
+
+export const DEPARTMENTS: Record<
+  DepartmentId,
+  {
+    id: DepartmentId;
+    name: string;
+    shortName: string;
+    subtitle: string;
+    defaultTrack: DesignTrackId;
+    badge: string;
+  }
+> = {
+  design: {
+    id: 'design',
+    name: 'Phòng Thiết Kế Đồ Họa',
+    shortName: 'Phòng Thiết Kế',
+    subtitle: '6 Agents Sáng tạo · 5 Mảng Đồ họa',
+    defaultTrack: 'brand',
+    badge: 'Studio 01',
+  },
+  esports: {
+    id: 'esports',
+    name: 'Phòng Esports · Veloce',
+    shortName: 'Phòng Esports',
+    subtitle: '6 Agents từ veloce-studio-agents (AOV · TFT · Event)',
+    defaultTrack: 'esports_aov',
+    badge: 'Studio 02',
+  },
+};
 
 export const STAGE_TITLES: Record<StageId, string> = {
   brief: 'Brief',
@@ -11,9 +52,14 @@ export const STAGE_TITLES: Record<StageId, string> = {
   export: 'Xuất file',
 };
 
-export const AGENTS: Record<AgentProfile['id'], AgentProfile> = {
+export function getStageTitle(dept: DepartmentId, stageId: StageId): string {
+  return dept === 'esports' ? ESPORTS_STAGE_TITLES[stageId] : STAGE_TITLES[stageId];
+}
+
+export const DESIGN_AGENTS: Record<'mina' | 'lumi' | 'bo' | 'piko' | 'taro' | 'kiri', AgentProfile> = {
   mina: {
     id: 'mina',
+    departmentId: 'design',
     name: 'Mina',
     role: 'Tiếp nhận & Phân tích Brief',
     shortRole: 'Brief',
@@ -25,9 +71,18 @@ export const AGENTS: Record<AgentProfile['id'], AgentProfile> = {
     reviewPos: [-1.15, 0, 1.35],
     greeting: 'Em đã tổng hợp Brief xong, sếp duyệt giúp em nhé!',
     accessory: 'glasses',
+    propKind: 'clipboard',
+    initialQuestion:
+      'Sếp cho em hỏi kỹ thêm một chút: sản phẩm này ưu tiên cảm giác sang trọng tối giản hay ấm áp gần gũi? Có màu sắc hay logo nào bắt buộc phải giữ không ạ?',
+    quickAnswers: [
+      'Ấm áp, thủ công, tối giản — ưu tiên sự tinh tế',
+      'Trẻ trung, nổi bật để thu hút trên mạng xã hội',
+      'Giữ đúng logo & bộ màu sẵn có trong thư mục máy',
+    ],
   },
   lumi: {
     id: 'lumi',
+    departmentId: 'design',
     name: 'Lumi',
     role: 'Nghiên cứu & Moodboard',
     shortRole: 'Moodboard',
@@ -39,9 +94,18 @@ export const AGENTS: Record<AgentProfile['id'], AgentProfile> = {
     reviewPos: [0.0, 0, 1.55],
     greeting: 'Mình tìm được 2 hướng màu và font rất hợp gu studio!',
     accessory: 'beret',
+    propKind: 'palette',
+    initialQuestion:
+      'Sếp ưng hướng bảng màu & cặp font nào hơn? Nếu sếp muốn đổi sắc độ (đậm/nhạt hơn) hoặc trộn giữa 2 hướng thì nhắn mình chỉnh ngay nhé!',
+    quickAnswers: [
+      'Chốt hướng 1 — giữ nguyên hệ màu ấm',
+      'Giảm độ bão hòa nhẹ để nhìn sang và dịu mắt hơn',
+      'Đổi font tiêu đề sang nét Serif thanh lịch hơn',
+    ],
   },
   bo: {
     id: 'bo',
+    departmentId: 'design',
     name: 'Bo',
     role: 'Nội dung & Bố cục khung',
     shortRole: 'Bố cục',
@@ -53,9 +117,18 @@ export const AGENTS: Record<AgentProfile['id'], AgentProfile> = {
     reviewPos: [1.15, 0, 1.35],
     greeting: 'Em đã dựng wireframe và tiêu đề chính rồi ạ!',
     accessory: 'beanie',
+    propKind: 'pencil',
+    initialQuestion:
+      'Sếp xem giúp em độ dài tiêu đề chính và thứ tự thị giác đã ổn chưa? Em có cần rút gọn chữ để chừa thêm khoảng thở cho hình ảnh không ạ?',
+    quickAnswers: [
+      'Rút gọn tiêu đề ngắn hơn, tăng khoảng thở',
+      'Nhấn mạnh CTA nổi bật hơn ở phần dưới',
+      'Bố cục cân đối rồi — chuyển sang Piko tạo hình',
+    ],
   },
   piko: {
     id: 'piko',
+    departmentId: 'design',
     name: 'Piko',
     role: 'Tạo hình Visual AI',
     shortRole: 'Visual AI',
@@ -67,9 +140,18 @@ export const AGENTS: Record<AgentProfile['id'], AgentProfile> = {
     reviewPos: [1.35, 0, 0.2],
     greeting: '3 phương án ảnh vừa render nóng hổi, mời sếp chọn!',
     accessory: 'goggles',
+    propKind: 'brush',
+    initialQuestion:
+      'Sếp thích phương án nào nhất? Sếp có thể bật "Ghim ghi chú lên ảnh" chấm thẳng vào chỗ cần sửa rồi nhắn em ở đây để em ghi nhận sửa chính xác từng vùng!',
+    quickAnswers: [
+      'Chọn Phương án A — ánh sáng dịu và đúng chất liệu',
+      'Tăng độ sáng nền và làm sạch chi tiết thừa ở góc',
+      'Giữ bố cục này nhưng đổi sang ánh sáng tự nhiên hơn',
+    ],
   },
   taro: {
     id: 'taro',
+    departmentId: 'design',
     name: 'Taro',
     role: 'Phản biện & QA Nghệ thuật',
     shortRole: 'QA Art',
@@ -81,9 +163,18 @@ export const AGENTS: Record<AgentProfile['id'], AgentProfile> = {
     reviewPos: [-1.35, 0, 0.2],
     greeting: 'Tớ đã soi kỹ độ tương phản, lề an toàn và cảm xúc!',
     accessory: 'monocle',
+    propKind: 'loupe',
+    initialQuestion:
+      'Tớ có đánh dấu 1 điểm lưu ý nhỏ về kích thước chữ/logo ở kích cỡ nhỏ. Sếp muốn quay lại tinh chỉnh ngay hay giữ nguyên để sang bước đóng gói?',
+    quickAnswers: [
+      'Đã nắm — ghi chú vào file bàn giao để hậu kỳ sau',
+      'Quay lại tinh chỉnh cho đạt chuẩn 100% trước khi xuất',
+      'Ổn rồi Taro, cho chuyển sang Kiri đóng gói!',
+    ],
   },
   kiri: {
     id: 'kiri',
+    departmentId: 'design',
     name: 'Kiri',
     role: 'Hoàn thiện & Xuất file',
     shortRole: 'Xuất file',
@@ -95,14 +186,32 @@ export const AGENTS: Record<AgentProfile['id'], AgentProfile> = {
     reviewPos: [0.0, 0, -1.05],
     greeting: 'Gói file cho Figma, Adobe và Canva sẵn sàng bàn giao!',
     accessory: 'headphones',
+    propKind: 'tube',
+    initialQuestion:
+      'Sếp muốn em lưu toàn bộ hồ sơ trực tiếp vào Thư mục máy, tải file Brief (.md) hay chép Prompt đồng bộ sang Antigravity để chạy tiếp ạ?',
+    quickAnswers: [
+      'Lưu trực tiếp về Thư mục máy (studio-state + brief + task)',
+      'Tải Brief (.md) & Spec (.json) để gửi khách hàng',
+      'Chép Prompt tổng hợp sang Antigravity để render bản cuối',
+    ],
   },
+};
+
+export const AGENTS: Record<AgentId, AgentProfile> = {
+  ...DESIGN_AGENTS,
+  ...ESPORTS_AGENTS,
 };
 
 export const AGENT_LIST: AgentProfile[] = Object.values(AGENTS);
 
-export const TRACK_TEMPLATES: Record<DesignTrackId, TrackTemplate> = {
+export function getDepartmentAgents(dept: DepartmentId): AgentProfile[] {
+  return AGENT_LIST.filter((a) => a.departmentId === dept);
+}
+
+const DESIGN_TRACK_TEMPLATES: Record<'brand' | 'social' | 'packaging' | 'illustration' | 'uiux', TrackTemplate> = {
   brand: {
     id: 'brand',
+    departmentId: 'design',
     label: 'Nhận diện thương hiệu & Logo',
     shortLabel: 'Brand & Logo',
     description: 'Logo mark, bảng màu, font chữ và bộ văn phòng phẩm đồng bộ.',
@@ -188,6 +297,7 @@ export const TRACK_TEMPLATES: Record<DesignTrackId, TrackTemplate> = {
   },
   social: {
     id: 'social',
+    departmentId: 'design',
     label: 'Ấn phẩm mạng xã hội & Marketing',
     shortLabel: 'Social & Poster',
     description: 'Bộ carousel, poster, banner chiến dịch đồng bộ nhận diện.',
@@ -273,6 +383,7 @@ export const TRACK_TEMPLATES: Record<DesignTrackId, TrackTemplate> = {
   },
   packaging: {
     id: 'packaging',
+    departmentId: 'design',
     label: 'Bao bì sản phẩm & In ấn',
     shortLabel: 'Bao bì & In',
     description: 'Thiết kế nhãn mác, túi hộp, khuôn bế và file chuẩn in CMYK.',
@@ -358,6 +469,7 @@ export const TRACK_TEMPLATES: Record<DesignTrackId, TrackTemplate> = {
   },
   illustration: {
     id: 'illustration',
+    departmentId: 'design',
     label: 'Minh họa & Mascot 2D/3D',
     shortLabel: 'Mascot & 3D',
     description: 'Nhân vật thương hiệu, sticker, minh họa biên tập & vinyl 3D.',
@@ -443,6 +555,7 @@ export const TRACK_TEMPLATES: Record<DesignTrackId, TrackTemplate> = {
   },
   uiux: {
     id: 'uiux',
+    departmentId: 'design',
     label: 'UI/UX & Giao diện Web/App',
     shortLabel: 'UI/UX App',
     description: 'Wireframe, design system, màn hình mobile/web và component.',
@@ -527,6 +640,15 @@ export const TRACK_TEMPLATES: Record<DesignTrackId, TrackTemplate> = {
     },
   },
 };
+
+export const TRACK_TEMPLATES: Record<DesignTrackId, TrackTemplate> = {
+  ...DESIGN_TRACK_TEMPLATES,
+  ...ESPORTS_TRACK_TEMPLATES,
+};
+
+export function getDepartmentTracks(dept: DepartmentId): TrackTemplate[] {
+  return Object.values(TRACK_TEMPLATES).filter((t) => t.departmentId === dept);
+}
 
 export const INITIAL_PROVIDER_LIST = [
   {

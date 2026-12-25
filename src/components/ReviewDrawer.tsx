@@ -14,6 +14,8 @@ import {
   Upload,
   FileText,
   Trash2,
+  Send,
+  MessageCircle,
 } from 'lucide-react';
 import type {
   AgentProfile,
@@ -42,6 +44,7 @@ interface ReviewDrawerProps {
   onChangeLayout: (next: LayoutData) => void;
   onChangeVisual: (next: VisualData) => void;
   onChangeExport: (next: ExportData) => void;
+  onSendMessage: (stageId: StageId, text: string) => void;
   onApprove: (stageId: StageId, note: string) => void;
   onRequestRevision: (stageId: StageId, note: string) => void;
   onDownloadPackage: () => void;
@@ -96,6 +99,7 @@ export function ReviewDrawer({
   onChangeLayout,
   onChangeVisual,
   onChangeExport,
+  onSendMessage,
   onApprove,
   onRequestRevision,
   onDownloadPackage,
@@ -103,6 +107,7 @@ export function ReviewDrawer({
   onCopyAntigravityPrompt,
 }: ReviewDrawerProps) {
   const [feedback, setFeedback] = useState('');
+  const [replyDraft, setReplyDraft] = useState('');
   const [regenNotice, setRegenNotice] = useState(false);
   const [copiedHex, setCopiedHex] = useState<string | null>(null);
   const [pinMode, setPinMode] = useState(false);
@@ -245,6 +250,71 @@ export function ReviewDrawer({
             <strong>{agent.name}</strong> đang làm việc tại bàn và sẽ mang bản thảo ra bàn duyệt trung tâm ngay khi xong…
           </div>
         )}
+
+        {/* Interactive Direct Q&A with Current Agent */}
+        <section className="qa-thread-card" aria-label={`Hỏi đáp trực tiếp với ${agent.name}`}>
+          <div className="qa-thread-header">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+              <MessageCircle size={13} color={agent.color} />
+              Trao đổi trực tiếp với {agent.name}
+            </span>
+            {agent.sourceAgentSlug && (
+              <span className="qa-slug-pill">{agent.sourceAgentSlug}</span>
+            )}
+          </div>
+
+          <div className="qa-messages">
+            {(stage.messages ?? []).map((msg) => (
+              <div key={msg.id} className={`qa-bubble ${msg.sender}`}>
+                <div className="qa-bubble-meta">
+                  <strong>{msg.author}</strong>
+                  <span>{msg.time}</span>
+                </div>
+                <div>{msg.text}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="qa-quick-answers">
+            {agent.quickAnswers.map((ans) => (
+              <button
+                key={ans}
+                type="button"
+                className="qa-answer-chip"
+                onClick={() => onSendMessage(stage.id, ans)}
+              >
+                {ans}
+              </button>
+            ))}
+          </div>
+
+          <form
+            className="qa-input-row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const clean = replyDraft.trim();
+              if (!clean) return;
+              onSendMessage(stage.id, clean);
+              setReplyDraft('');
+            }}
+          >
+            <input
+              className="field-input"
+              style={{ padding: '7px 10px', fontSize: 12 }}
+              placeholder={`Trả lời câu hỏi hoặc góp ý trực tiếp cho ${agent.name}…`}
+              value={replyDraft}
+              onChange={(e) => setReplyDraft(e.target.value)}
+            />
+            <button
+              type="submit"
+              className="qa-send-btn"
+              disabled={!replyDraft.trim()}
+              title="Gửi câu trả lời cho Agent"
+            >
+              <Send size={14} />
+            </button>
+          </form>
+        </section>
 
         {/* STAGE 1: BRIEF */}
         {stage.id === 'brief' && (
